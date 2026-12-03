@@ -744,7 +744,7 @@
   <script>
     // 🔖 Version du front (affichée discrètement) — permet de vérifier d'un coup d'œil
     // que le téléphone a bien rechargé la dernière version après un déploiement.
-    const APP_VERSION = '2026-12-03.8';
+    const APP_VERSION = '2026-12-03.9';
     // 1️⃣ État de la porte
     const DOOR_STATES = [
       { id: 'porte-ouverte', label: '🔓 Porte ouverte' },
@@ -1349,6 +1349,7 @@
             if (k !== 'porte-fermee' && x.electoral && electoralCounts[x.electoral] !== undefined) electoralCounts[x.electoral]++;
           });
           lastCompilDoors = doors; // 📄 pour l'export CSV (toujours complet)
+          state.hourBuckets = slotBucketsFromDoors(doors);
         } else {
           // Participant par lien : compteurs AGRÉGÉS uniquement.
           // Participant : on n'envoie QUE de quoi calculer des compteurs.
@@ -1368,6 +1369,7 @@
             'soutien': s.soutien || 0
           };
           if (s.electoral) electoralCounts = Object.assign(electoralCounts, s.electoral);
+          state.hourBuckets = slotBucketsFromServer(s.creneaux15);
         }
 
         // 🔓 Porte ouverte = quelqu'un a répondu (indécis + refus + soutien).
@@ -1403,12 +1405,11 @@
         // 📊 Camembert + barres (à partir des compteurs, donc dispo aussi pour les militants)
         renderCharts(total, counts, electoralCounts);
 
+        // ⏰ Meilleure heure — agrégat anonyme, visible par tous (militants inclus)
+        renderHours();
+
         // 🚫 Le détail par adresse n'est rempli que pour les lecteurs (animateur/GA).
         if (!isViewer) return;
-
-        // ⏰ Meilleure heure d'ouverture
-        state.lastDoors = doors;
-        renderHours();
 
         // ---- 📍 Réactions par adresse (regroupement n° + rue) ----
         const groups = new Map();
@@ -1457,6 +1458,24 @@
 
     // ⏰ Taux d'ouverture par créneau horaire (1h / 30 min / 15 min).
     let hoursSlot = 30;
+    function slotBucketsFromDoors(doors) {
+      const m = new Map();
+      (doors || []).forEach(d => {
+        if (!d.createdAt) return;
+        const dt = new Date(d.createdAt);
+        const start = Math.floor((dt.getHours() * 60 + dt.getMinutes()) / 15) * 15;
+        const b = m.get(start) || { total: 0, open: 0 };
+        b.total++;
+        if (normInteraction(d.interaction) !== 'porte-fermee') b.open++;
+        m.set(start, b);
+      });
+      return m;
+    }
+    function slotBucketsFromServer(list) {
+      const m = new Map();
+      (list || []).forEach(x => m.set(x.slot, { total: x.total, open: x.ouvertes }));
+      return m;
+    }
     function setHoursSlot(m) {
       hoursSlot = m;
       document.querySelectorAll('.slot-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.slot) === m));
@@ -1471,20 +1490,18 @@
       const barsEl = document.getElementById('hoursBars');
       const bestEl = document.getElementById('bestSlot');
       if (!card) return;
-      const doors = state.lastDoors || [];
-      if (!doors.length) { card.classList.add('hidden'); return; }
+      const raw = state.hourBuckets || new Map();
+      if (!raw.size) { card.classList.add('hidden'); return; }
       card.classList.remove('hidden');
       barsEl.innerHTML = ''; bestEl.textContent = '';
 
+      // Agrège les buckets de 15 min vers le créneau choisi.
       const buckets = new Map();
-      doors.forEach(d => {
-        if (!d.createdAt) return;
-        const dt = new Date(d.createdAt);
-        const start = Math.floor((dt.getHours() * 60 + dt.getMinutes()) / hoursSlot) * hoursSlot;
-        const b = buckets.get(start) || { total: 0, open: 0 };
-        b.total++;
-        if (normInteraction(d.interaction) !== 'porte-fermee') b.open++;
-        buckets.set(start, b);
+      [...raw.entries()].forEach(([start, b]) => {
+        const s2 = Math.floor(start / hoursSlot) * hoursSlot;
+        const acc = buckets.get(s2) || { total: 0, open: 0 };
+        acc.total += b.total; acc.open += b.open;
+        buckets.set(s2, acc);
       });
       const arr = [...buckets.entries()]
         .map(([start, b]) => ({ start, total: b.total, open: b.open, rate: Math.round((b.open / b.total) * 100) }))

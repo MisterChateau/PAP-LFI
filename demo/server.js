@@ -189,6 +189,54 @@ app.post('/api/actions/:id/export', (req, res) => {
   });
 });
 
+// POST /api/actions/:id/summary — réplique simplifiée de src/server.js (pour la démo)
+app.post('/api/actions/:id/summary', (req, res) => {
+  const actionId = req.params.id;
+  const { masterKey } = req.body || {};
+  const action = db.actions.find(a => a.id === actionId);
+  if (!action) return res.status(404).json({ error: 'Action introuvable.' });
+  if (!masterKey || !safeEqual(hashSecret(masterKey), action.master_key_hash)) {
+    return res.status(403).json({ error: 'Clé incorrecte.' });
+  }
+  const doors = db.doors.filter(d => d.action_id === actionId);
+  const counts = { porteFermee: 0, neutre: 0, refus: 0, soutien: 0 };
+  const electoral = { 'non-aborde': 0, 'inscrit-idf': 0, 'inscrit-ailleurs': 0, 'ne-peut-pas': 0, 'ne-veut-pas': 0 };
+  const slots = new Map();
+  const fmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  let contacts = 0;
+  doors.forEach(d => {
+    const v = d.interaction ? (decrypt(d.interaction, masterKey) || '').toLowerCase() : '';
+    const closed = v.includes('ferm') || v.includes('pas de réponse') || v.includes('pas de reponse') || v.includes('ne sonne pas');
+    if (closed) counts.porteFermee++;
+    else if (v.includes('refus')) counts.refus++;
+    else if (v.includes('soutien')) counts.soutien++;
+    else counts.neutre++;
+    if (d.contact === true) contacts++;
+    if (!closed && d.electoral) {
+      const e = (decrypt(d.electoral, masterKey) || '').toLowerCase();
+      if (electoral[e] !== undefined) electoral[e]++;
+    }
+    if (d.created_at) {
+      const parts = fmt.formatToParts(new Date(d.created_at));
+      const hh = Number((parts.find(x => x.type === 'hour') || {}).value || 0);
+      const mm = Number((parts.find(x => x.type === 'minute') || {}).value || 0);
+      const start = Math.floor((hh * 60 + mm) / 15) * 15;
+      const b = slots.get(start) || { total: 0, ouvertes: 0 };
+      b.total++; if (!closed) b.ouvertes++;
+      slots.set(start, b);
+    }
+  });
+  const total = doors.length;
+  const porteOuverte = counts.neutre + counts.refus + counts.soutien;
+  res.json({
+    total, ...counts, indecis: counts.neutre, porteOuverte,
+    positifs: counts.neutre + counts.soutien,
+    pourcentage_positifs: total ? Math.round(((counts.neutre + counts.soutien) / total) * 100) : 0,
+    contacts, electoral,
+    creneaux15: [...slots.entries()].sort((a, b) => a[0] - b[0]).map(([slot, x]) => ({ slot, total: x.total, ouvertes: x.ouvertes }))
+  });
+});
+
 // POST /api/actions/:id/purge
 app.post('/api/actions/:id/purge', (req, res) => {
   const actionId = req.params.id;

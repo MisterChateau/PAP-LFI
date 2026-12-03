@@ -567,7 +567,7 @@ app.post('/api/actions/:id/export', async (req, res) => {
  * Body : { masterKey?: string, token?: string }
  *   • masterKey → déchiffre directement (créateur / participant).
  *   • token (animateur/GA) → le serveur déchiffre via la clé scellée (migration 002).
- * Retour : { total, porteFermee, porteOuverte, neutre, indecis (compat), refus, soutien, positifs, pourcentage_positifs, contacts, electoral, pourcentage_contacts }
+ * Retour : { total, porteFermee, porteOuverte, neutre, indecis (compat), refus, soutien, positifs, pourcentage_positifs, contacts, electoral, creneaux15, pourcentage_contacts }
  */
 app.post('/api/actions/:id/summary', async (req, res) => {
   try {
@@ -609,7 +609,7 @@ app.post('/api/actions/:id/summary', async (req, res) => {
 
     const { data: doors, error: errDoors } = await supabase
       .from('doors')
-      .select('interaction, contact, electoral')
+      .select('interaction, contact, electoral, created_at')
       .eq('action_id', actionId);
     if (errDoors) throw errDoors;
 
@@ -618,6 +618,11 @@ app.post('/api/actions/:id/summary', async (req, res) => {
     // Les libellés historiques (7 pastilles) sont normalisés : les actions déjà saisies
     // restent comptées dans la bonne catégorie.
     const counts = { porteFermee: 0, neutre: 0, refus: 0, soutien: 0 };
+    // ⏰ Créneaux de 15 min (heure de Paris) : total de portes + portes ouvertes.
+    // Agrégat anonyme → peut être exposé aux militants.
+    const hourFmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const slots = new Map();
+    const isClosedLabel = (t) => t.includes('fermée') || t.includes('fermee') || t.includes('pas de réponse') || t.includes('pas de reponse') || t.includes('ne sonne pas');
     // 🗳️ Situation électorale — comptée sur les portes ouvertes uniquement.
     const electoral = { 'non-aborde': 0, 'inscrit-idf': 0, 'inscrit-ailleurs': 0, 'ne-peut-pas': 0, 'ne-veut-pas': 0 };
     // 🔙 Compat : anciens champs encore renvoyés (bot Telegram pas forcément redéployé).
@@ -631,8 +636,21 @@ app.post('/api/actions/:id/summary', async (req, res) => {
       else if (s.includes('soutien') || s.includes('adhérent') || s.includes('adherent')) counts.soutien++;
       else if (s.includes('indécis') || s.includes('indecis') || s.includes('ouverte') || s.includes('sympa') || s.includes('intéress') || s.includes('interess')) counts.neutre++;
 
+      // ⏰ Bucket horaire (15 min)
+      const closed = isClosedLabel(s);
+      if (d.created_at) {
+        const parts = hourFmt.formatToParts(new Date(d.created_at));
+        const hh = Number((parts.find(p => p.type === 'hour') || {}).value || 0);
+        const mm = Number((parts.find(p => p.type === 'minute') || {}).value || 0);
+        const start = Math.floor((hh * 60 + mm) / 15) * 15;
+        const b = slots.get(start) || { total: 0, ouvertes: 0 };
+        b.total++;
+        if (!closed) b.ouvertes++;
+        slots.set(start, b);
+      }
+
       // Porte ouverte → on compte aussi la situation électorale déclarée.
-      if (!(s.includes('fermée') || s.includes('fermee') || s.includes('pas de réponse') || s.includes('pas de reponse') || s.includes('ne sonne pas'))) {
+      if (!closed) {
         const e = (d.electoral ? decrypt(d.electoral, decryptKey) : '') || '';
         const ev = e.toLowerCase();
         if (electoral[ev] !== undefined) electoral[ev]++;
@@ -662,6 +680,7 @@ app.post('/api/actions/:id/summary', async (req, res) => {
       pourcentage_positifs: total ? Math.round((positifs / total) * 100) : 0,
       contacts,
       electoral,
+      creneaux15: [...slots.entries()].sort((a, b) => a[0] - b[0]).map(([slot, v]) => ({ slot, total: v.total, ouvertes: v.ouvertes })),
       pourcentage_contacts: total ? Math.round((contacts / total) * 100) : 0
     });
   } catch (e) {
