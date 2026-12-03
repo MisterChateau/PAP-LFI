@@ -158,10 +158,14 @@ function renderAddressList(doors) {
         <span class="am-value">${value}</span>
       </div>`;
 
+    const variantNote = group.variants && group.variants.length
+      ? ` title="Graphies fusionnées : ${esc(group.variants.join(' · '))}"`
+      : '';
+
     const el = document.createElement('div');
     el.className = 'addr-card';
     el.innerHTML =
-      `<div class="addr-head"><b>${esc(address)}</b><span class="addr-total">${group.total} porte${group.total > 1 ? 's' : ''} · ${rate} % ouvertes</span></div>` +
+      `<div class="addr-head"><b${variantNote}>${esc(address)}${group.variants && group.variants.length ? ' <span class="addr-merged">ⓘ</span>' : ''}</b><span class="addr-total">${group.total} porte${group.total > 1 ? 's' : ''} · ${rate} % ouvertes</span></div>` +
       `<div class="addr-bar"><span style="width:${rate}%"></span></div>` +
       `<div class="addr-metrics">` +
       metric('Ouvertes', ouvertes, 'am-open') +

@@ -104,12 +104,64 @@ function sameStreet(streetA, streetB) {
 }
 
 /**
+ * Majuscule initiale pour l'affichage (« rue de la paix » → « Rue de la paix »).
+ * N'altère pas les sigles ni les accents déjà saisis.
+ * @param {string} value
+ * @returns {string}
+ */
+function tidyCase(value) {
+  const s = String(value || '').trim();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
+/**
+ * Choisit la graphie à afficher pour une adresse fusionnée.
+ *
+ * Trois critères, dans cet ordre :
+ *  1. la plus FRÉQUENTE (le terrain a écrit 8 fois « Jean Jaurès » et 1 fois
+ *     « Jean Jaures » → on garde la majorité) ;
+ *  2. à égalité, la plus « centrale » (celle qui minimise la distance cumulée
+ *     aux autres graphies — un médian, pas un choix arbitraire) ;
+ *  3. à égalité parfaite, la première rencontrée (ordre chronologique).
+ *
+ * @param {{label:string, count:number, firstSeen:number}[]} variants
+ * @returns {{label:string, variants:string[]}}
+ */
+function pickLabel(variants) {
+  if (variants.length === 1) return { label: variants[0].label, variants: [] };
+
+  const scored = variants.map((variant) => {
+    const canonical = canonicalStreet(variant.label);
+    const distance = variants.reduce((sum, other) => {
+      if (other === variant) return sum;
+      return sum + levenshtein(canonical, canonicalStreet(other.label));
+    }, 0);
+    return { ...variant, centrality: distance };
+  });
+
+  scored.sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;          // 1. fréquence
+    if (a.centrality !== b.centrality) return a.centrality - b.centrality; // 2. médian
+    return a.firstSeen - b.firstSeen;                            // 3. chronologie
+  });
+
+  return {
+    label: tidyCase(scored[0].label),
+    // Autres graphies, pour information (title de la carte).
+    variants: scored.slice(1).map((variant) => `${tidyCase(variant.label)} ×${variant.count}`)
+  };
+}
+
+/**
  * Regroupe des portes par adresse, en fusionnant les graphies proches.
  * @param {Object[]} doors portes déchiffrées ({ building, interaction, contact })
- * @returns {{street:string, num:number, numRaw:string, total:number, 'porte-fermee':number, neutre:number, refus:number, soutien:number, contacts:number}[]}
+ * @returns {{street:string, num:number, numRaw:string, total:number,
+ *   'porte-fermee':number, neutre:number, refus:number, soutien:number,
+ *   contacts:number, variants:string[]}[]}
  */
 function groupDoorsByAddress(doors) {
   const groups = [];
+  let seen = 0;
 
   (doors || []).forEach((door) => {
     const addr = parseAddr(door.building);
@@ -128,7 +180,9 @@ function groupDoorsByAddress(doors) {
         neutre: 0,
         refus: 0,
         soutien: 0,
-        contacts: 0
+        contacts: 0,
+        // Graphies rencontrées pour cette adresse (affichage + diagnostic).
+        spellings: new Map()
       };
       groups.push(group);
     }
@@ -137,10 +191,24 @@ function groupDoorsByAddress(doors) {
     const interaction = normInteraction(door.interaction);
     if (group[interaction] !== undefined) group[interaction]++;
     if (door.contact === true) group.contacts++;
+
+    const rawStreet = String(addr.street || '').trim();
+    if (rawStreet) {
+      const entry = group.spellings.get(rawStreet);
+      if (entry) entry.count++;
+      else group.spellings.set(rawStreet, { label: rawStreet, count: 1, firstSeen: seen });
+    }
+    seen++;
   });
 
-  return groups.sort((a, b) => {
-    const cmp = a.street.localeCompare(b.street, 'fr', { sensitivity: 'base' });
-    return cmp !== 0 ? cmp : a.num - b.num;
-  });
+  return groups
+    .map((group) => {
+      const chosen = pickLabel([...group.spellings.values()]);
+      const { spellings, ...rest } = group;
+      return { ...rest, street: chosen.label || group.street, variants: chosen.variants };
+    })
+    .sort((a, b) => {
+      const cmp = a.street.localeCompare(b.street, 'fr', { sensitivity: 'base' });
+      return cmp !== 0 ? cmp : a.num - b.num;
+    });
 }

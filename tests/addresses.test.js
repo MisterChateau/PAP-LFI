@@ -70,9 +70,13 @@ test('les compteurs et contacts se cumulent après fusion', () => {
   assert.equal(g.contacts, 2);
 });
 
-test('affichage : la première graphie rencontrée est conservée', () => {
-  const groups = groupDoorsByAddress([door('5 avenue Jean Jaures'), door('5 avenue Jean Jaurès')]);
-  assert.equal(groups[0].street, 'avenue Jean Jaures');
+test('affichage : la graphie majoritaire gagne, pas la première', () => {
+  const groups = groupDoorsByAddress([
+    door('5 avenue Jean Jaures'), // minoritaire, rencontrée en premier
+    door('5 avenue Jean Jaurès'), door('5 avenue Jean Jaurès'), door('5 avenue Jean Jaurès')
+  ]);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].street, 'Avenue Jean Jaurès');
 });
 
 test('similarité : bornes et symétrie', () => {
@@ -91,4 +95,37 @@ test('canonicalStreet : abréviations et casse', () => {
 test('liste vide → aucun groupe', () => {
   assert.equal(groupDoorsByAddress([]).length, 0);
   assert.equal(groupDoorsByAddress(null).length, 0);
+});
+
+test('affichage : la graphie MAJORITAIRE gagne', () => {
+  const groups = groupDoorsByAddress([
+    door('5 avenue Jean Jaurès'), door('5 avenue Jean Jaurès'), door('5 avenue Jean Jaurès'),
+    door('5 avenue Jean Jaures')
+  ]);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].street, 'Avenue Jean Jaurès');
+  assert.equal(groups[0].variants.length, 1);
+  assert.equal(groups[0].variants[0], 'Avenue Jean Jaures ×1');
+});
+
+test('affichage : à égalité, la graphie la plus centrale (pas la première)', () => {
+  // « jean jauré » (faute) est plus proche de « jaures » que ne l'est « jean jaurès » ?
+  const groups = groupDoorsByAddress([
+    door('5 avenue Jean Jaurés'),
+    door('5 avenue Jean Jaures'),
+    door('5 avenue Jean Jauré')
+  ]);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].street, 'Avenue Jean Jaurés');
+});
+
+test('graphies fusionnées : la liste est exposée pour l’interface', () => {
+  const groups = groupDoorsByAddress([door('12 rue de la Paix'), door('12 rue de la Pais')]);
+  assert.equal(groups[0].variants.length, 1);
+  assert.match(groups[0].variants[0], /Pais/);
+});
+
+test('une seule graphie → aucune variante signalée', () => {
+  const groups = groupDoorsByAddress([door('7 rue de la Fontaine'), door('7 rue de la Fontaine')]);
+  assert.equal(groups[0].variants.length, 0);
 });
