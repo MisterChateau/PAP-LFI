@@ -210,6 +210,8 @@
     .stats-box.contact-stat .label { color: var(--lfi-gray); }
     /* ===== INTERACTIONS (pastilles colorées) ===== */
     .interactions { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap); margin-bottom: var(--gap); }
+    .interactions.support { grid-template-columns: repeat(3, 1fr); }
+    #supportStep { margin-bottom: var(--gap); }
     .interaction {
       padding: 14px 8px; border: 2px solid var(--lfi-border); border-radius: var(--r-md); text-align: center;
       cursor: pointer; font-weight: 700; font-size: .84rem; background: #fff; transition: all .15s;
@@ -494,8 +496,14 @@
               </div>
             </div>
           </div>
-          <label>Interaction</label>
-          <div class="interactions" id="interactionsBox"></div>
+          <label>La porte</label>
+          <div class="interactions" id="doorBox"></div>
+
+          <!-- Étape 2 : uniquement si la porte est ouverte -->
+          <div id="supportStep" class="hidden">
+            <label>Niveau de soutien</label>
+            <div class="interactions support" id="supportBox"></div>
+          </div>
 
           <!-- 📇 Prise de contact : bouton TOUJOURS visible.
                Clic = ouvre le formulaire Action Populaire + coche « contact pris ».
@@ -697,12 +705,24 @@
   <script>
     // 🔖 Version du front (affichée discrètement) — permet de vérifier d'un coup d'œil
     // que le téléphone a bien rechargé la dernière version après un déploiement.
-    const APP_VERSION = '2026-12-03.5';
+    const APP_VERSION = '2026-12-03.6';
+    // 1️⃣ État de la porte
+    const DOOR_STATES = [
+      { id: 'porte-ouverte', label: '🔓 Porte ouverte' },
+      { id: 'porte-fermee',  label: '🚪 Porte fermée' }
+    ];
+    // 2️⃣ Niveau de soutien (seulement si la porte est ouverte)
+    const SUPPORTS = [
+      { id: 'soutien', label: '❤️ Favorable' },
+      { id: 'neutre',  label: '🤔 Neutre' },
+      { id: 'refus',   label: '🙅 Hostile' }
+    ];
+    // Libellés finaux enregistrés en base (4 valeurs).
     const INTERACTIONS = [
       { id: 'porte-fermee', label: '🚪 Porte fermée' },
       { id: 'neutre',       label: '🤔 Neutre' },
-      { id: 'refus',        label: '🙅 Refus' },
-      { id: 'soutien',      label: '❤️ Soutien' }
+      { id: 'refus',        label: '🙅 Hostile' },
+      { id: 'soutien',      label: '❤️ Favorable' }
     ];
     // 🔁 Anciennes pastilles (avant le 03/12/2026) → nouvelle nomenclature à 4 choix.
     // Gardé pour que les actions déjà saisies restent lisibles et comptées correctement.
@@ -811,7 +831,7 @@
     setInterval(() => { flushQueue(); }, 15000);
 
     let state = {
-      actionId: null, cipherKey: '', actionName: '', selectedInteraction: null, contactClicked: false, serverTotal: 0, role: 'participant', token: null
+      actionId: null, cipherKey: '', actionName: '', selectedDoor: null, selectedSupport: null, contactClicked: false, serverTotal: 0, role: 'participant', token: null
     };
     // Dernières portes chargées (vue animateur/GA) — sert à l'export CSV complet,
     // indépendant des colonnes adaptatives affichées à l'écran.
@@ -868,7 +888,7 @@
     }
 
     function exitAction() {
-      state.actionId = null; state.cipherKey = ''; state.actionName = ''; state.selectedInteraction = null; state.contactClicked = false;
+      state.actionId = null; state.cipherKey = ''; state.actionName = ''; state.selectedDoor = null; state.selectedSupport = null; state.contactClicked = false;
       renderContactBtn();
       try { localStorage.removeItem('pap_current_action'); } catch (e) {}
       document.getElementById('action-bar').classList.add('hidden');
@@ -986,7 +1006,8 @@
         const r = await fetchExport();
         if (r.ok) { const d = await r.json(); state.actionName = d.action.name; document.getElementById('actionBarName').innerHTML = '<span class="dot">●</span> ' + esc(d.action.name); }
       } catch(e) {}
-      state.selectedInteraction = null;
+      state.selectedDoor = null;
+      state.selectedSupport = null;
       resetContact();
       // 📌 On ne vide PAS la rue : elle est restaurée depuis la dernière saisie
       // (un rechargement de la PWA ne doit pas faire perdre l'adresse en cours,
@@ -1001,15 +1022,36 @@
     }
 
     function renderInteractions() {
-      const box = document.getElementById('interactionsBox'); box.innerHTML = '';
-      INTERACTIONS.forEach(i => {
-        const el = document.createElement('div'); el.className = 'interaction'; el.textContent = i.label; el.dataset.id = i.id;
+      // 1️⃣ Porte ouverte / fermée
+      const doorBox = document.getElementById('doorBox');
+      doorBox.innerHTML = '';
+      DOOR_STATES.forEach(d => {
+        const el = document.createElement('div');
+        el.className = 'interaction' + (state.selectedDoor === d.id ? ' selected' : '');
+        el.textContent = d.label;
         el.onclick = () => {
-          box.querySelectorAll('.interaction').forEach(x => x.classList.remove('selected'));
-          el.classList.add('selected'); state.selectedInteraction = i.id;
+          state.selectedDoor = d.id;
+          state.selectedSupport = null; // on repose la question du soutien
+          renderInteractions();
         };
-        box.appendChild(el);
+        doorBox.appendChild(el);
       });
+
+      // 2️⃣ Niveau de soutien (seulement si porte ouverte)
+      const step = document.getElementById('supportStep');
+      const supportBox = document.getElementById('supportBox');
+      supportBox.innerHTML = '';
+      const isOpen = state.selectedDoor === 'porte-ouverte';
+      step.classList.toggle('hidden', !isOpen);
+      if (isOpen) {
+        SUPPORTS.forEach(sp => {
+          const el = document.createElement('div');
+          el.className = 'interaction' + (state.selectedSupport === sp.id ? ' selected' : '');
+          el.textContent = sp.label;
+          el.onclick = () => { state.selectedSupport = sp.id; renderInteractions(); };
+          supportBox.appendChild(el);
+        });
+      }
     }
 
     // 📇 Bouton « Prise de contact » : toujours visible, bascule marche/arrêt.
@@ -1185,10 +1227,13 @@
       const street = document.getElementById('street').value.trim();
       const details = document.getElementById('details').value.trim();
       const team = null;
-      const interaction = state.selectedInteraction;
+      // 1️⃣ porte fermée → interaction finale directe.
+      // 2️⃣ porte ouverte → il faut le niveau de soutien.
+      const interaction = state.selectedDoor === 'porte-fermee' ? 'porte-fermee' : state.selectedSupport;
       if (!streetNumber) { showStatus('error', 'Le N° de rue est obligatoire.'); return; }
       if (!street) { showStatus('error', 'La rue est obligatoire.'); return; }
-      if (!interaction) { showStatus('error', 'Choisissez un type d\'interaction.'); return; }
+      if (!state.selectedDoor) { showStatus('error', 'Indiquez si la porte était ouverte ou fermée.'); return; }
+      if (!interaction) { showStatus('error', 'Précisez le niveau de soutien.'); return; }
       // On reconstruit l'adresse dans le champ historique `building` (colonne DB inchangée),
       // au format uniforme « <n°> <rue> » pour permettre le regroupement par numéro de rue.
       const building = `${streetNumber} ${street}`;
@@ -1211,7 +1256,8 @@
     // (on monte les étages dans le même immeuble → seul le n° de porte change).
     function clearFormKeepStreet() {
       document.getElementById('details').value = '';
-      state.selectedInteraction = null;
+      state.selectedDoor = null;
+      state.selectedSupport = null;
       renderInteractions();
       resetContact(); // 📇 repart à zéro pour la porte suivante
     }
@@ -1362,56 +1408,82 @@
     function renderCharts(total, counts) {
       const wrap = document.getElementById('compilCharts');
       if (!wrap) return;
-      const entries = Object.entries(counts).filter(([, v]) => v > 0);
       if (!total) { wrap.innerHTML = ''; return; }
 
-      // --- CAMEMBERT (donut SVG) ---
+      const ouvertes = counts['neutre'] + counts['refus'] + counts['soutien'];
+      const fermees = Math.max(0, total - ouvertes);
+      const pct = (n, base) => base ? Math.round((n / base) * 100) : 0;
+
+      // 🍩 Donut générique
       const R = 70, C = 90, circ = 2 * Math.PI * R;
-      let offset = 0, slices = '', legend = '';
-      entries.forEach(([k, v]) => {
-        const frac = v / total, len = frac * circ;
-        const color = CHART_COLORS[k] || '#888';
-        const label = (INTERACTIONS.find(i => i.id === k) || {}).label || k;
-        slices += `<circle r="${R}" cx="${C}" cy="${C}" fill="none" stroke="${color}" stroke-width="28"
-          stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}"
-          transform="rotate(-90 ${C} ${C})"></circle>`;
-        legend += `<div class="lg-item"><span class="lg-dot" style="background:${color}"></span>${esc(label)} <b>${v}</b> <span class="muted">(${Math.round(frac*100)}%)</span></div>`;
-        offset += len;
-      });
-      const donut = `
-        <div class="chart-card">
-          <div class="chart-title">🥧 Répartition des interactions</div>
-          <div class="donut-wrap">
-            <svg viewBox="0 0 ${C*2} ${C*2}" width="180" height="180">
+      const donutSvg = (entries, centerValue, centerLabel) => {
+        let offset = 0, slices = '', legend = '';
+        const base = entries.reduce((a, e) => a + e.value, 0);
+        entries.forEach(e => {
+          if (!e.value) return;
+          const frac = e.value / base, len = frac * circ;
+          slices += `<circle r="${R}" cx="${C}" cy="${C}" fill="none" stroke="${e.color}" stroke-width="28"
+            stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}"
+            transform="rotate(-90 ${C} ${C})"></circle>`;
+          legend += `<div class="lg-item"><span class="lg-dot" style="background:${e.color}"></span>${esc(e.label)} <b>${e.value}</b> <span class="muted">(${Math.round(frac * 100)}%)</span></div>`;
+          offset += len;
+        });
+        return `<div class="donut-wrap">
+            <svg viewBox="0 0 ${C * 2} ${C * 2}" width="180" height="180">
               <circle r="${R}" cx="${C}" cy="${C}" fill="none" stroke="#eee" stroke-width="28"></circle>
               ${slices}
-              <text x="${C}" y="${C-4}" text-anchor="middle" font-size="22" font-weight="700" fill="#101014">${total}</text>
-              <text x="${C}" y="${C+14}" text-anchor="middle" font-size="10" fill="#8a857c">portes</text>
+              <text x="${C}" y="${C - 4}" text-anchor="middle" font-size="22" font-weight="700" fill="#101014">${centerValue}</text>
+              <text x="${C}" y="${C + 14}" text-anchor="middle" font-size="10" fill="#8a857c">${centerLabel}</text>
             </svg>
             <div class="lg">${legend}</div>
-          </div>
+          </div>`;
+      };
+
+      // 1️⃣ Ouvertes / fermées
+      const chartDoor = `
+        <div class="chart-card">
+          <div class="chart-title">🚪 Répartition ouvertes / fermées</div>
+          ${donutSvg([
+            { label: 'Porte ouverte', value: ouvertes, color: '#2E8B57' },
+            { label: 'Porte fermée', value: fermees, color: '#B3000C' }
+          ], total, 'portes')}
         </div>`;
 
-      // --- BARRES (par interaction) ---
-      const max = Math.max(...entries.map(e => e[1]));
+      // 2️⃣ Niveau de soutien — calculé sur les portes OUVERTES uniquement
+      let chartSupport = '';
+      if (ouvertes > 0) {
+        chartSupport = `
+          <div class="chart-card">
+            <div class="chart-title">❤️ Niveau de soutien</div>
+            <p class="muted" style="font-size:.76rem;margin:-6px 0 10px">Sur les ${ouvertes} portes ouvertes uniquement (les portes fermées ne sont pas comptées).</p>
+            ${donutSvg([
+              { label: 'Favorable', value: counts['soutien'], color: '#2E8B57' },
+              { label: 'Neutre', value: counts['neutre'], color: '#9a9a9a' },
+              { label: 'Hostile', value: counts['refus'], color: '#E1000F' }
+            ], ouvertes, ouvertes > 1 ? 'ouvertes' : 'ouverte')}
+          </div>`;
+      }
+
+      // 3️⃣ Barres (volume par catégorie)
+      const order = ['soutien', 'neutre', 'refus', 'porte-fermee'];
+      const max = Math.max(1, ...order.map(k => counts[k] || 0));
       let bars = '';
-      entries.sort((a, b) => b[1] - a[1]).forEach(([k, v]) => {
+      order.forEach(k => {
+        const v = counts[k] || 0;
         const label = (INTERACTIONS.find(i => i.id === k) || {}).label || k;
-        const color = CHART_COLORS[k] || '#888';
-        const w = Math.round((v / max) * 100);
         bars += `<div class="bar-row">
           <div class="bar-label">${esc(label)}</div>
-          <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${color}"></div></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.round((v / max) * 100)}%;background:${CHART_COLORS[k] || '#888'}"></div></div>
           <div class="bar-val">${v}</div>
         </div>`;
       });
       const barChart = `
         <div class="chart-card">
-          <div class="chart-title">📊 Nombre de portes par interaction</div>
+          <div class="chart-title">📊 Nombre de portes par catégorie</div>
           <div class="bars">${bars}</div>
         </div>`;
 
-      wrap.innerHTML = donut + barChart;
+      wrap.innerHTML = chartDoor + chartSupport + barChart;
     }
 
     function exportCsv() {
