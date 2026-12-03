@@ -27,10 +27,10 @@ Aujourd'hui, le porte-à-porte se fait sur **papier** : chaque équipe note éta
 | `ne-sonne-pas` | ♿ Ne sonne pas |
 
 ## Sécurité
-- **Chiffrement de bout en bout** : les données sont chiffrées (AES-256-GCM, clé dérivée PBKDF2) avant stockage dans la BDD
+- **Chiffrement applicatif** : AES-256-GCM, clé AES dérivée de la clé maître par **HKDF** (clé maître aléatoire 256 bits, pas un mot de passe : PBKDF2 serait inutilement lent). Format stocké : `iv:tag:ciphertext` en base64.
 - **Clé maître créateur** : seule clé capable de déchiffrer toutes les données
 - **Rôle animateur / GA** : une **clé animateur** dédiée (`animator_key_hash`) et un **lien dédié** (`/a/…` animateur, `/g/…` GA) déverrouillent la vue détail/export ; les participants ne voient que la saisie et les agrégats. Le serveur déchiffre pour les animateurs via la **clé maître scellée** (`master_key_encrypted`, chiffrée avec `APP_SECRET`) : l'animateur n'a jamais la clé maître. Migrations : `migrations/001_add_animator_key.sql` puis `002_master_key_encrypted.sql`.
-- **Codes d'équipe** : hashés (SHA-256), jamais stockés en clair
+- **Codes d'équipe** : chiffrés comme les autres champs (le créateur peut les relire, la base non)
 - **Même si la base Supabase est compromise, rien n'est exploitable** sans la clé maître
 
 ## Techno
@@ -38,6 +38,46 @@ Aujourd'hui, le porte-à-porte se fait sur **papier** : chaque équipe note éta
 - **BDD** : **Supabase** (PostgreSQL hébergé, gratuit + persistant)
 - **Front** : HTML/JS vanilla, mobile-first (aucun framework lourd)
 - **Hébergement** : Render (gratuit)
+
+## Organisation du code
+
+```
+src/
+  server.js          point d'assemblage : middlewares + routeurs + écoute
+  middleware.js      sécurité (helmet/CSP), rate limiting, statique, routes SPA
+  validate.js        assainissement des entrées (longueur, HTML, caractères de contrôle)
+  linkResolver.js    codes courts / tokens opaques → { actionId, key, role }
+  crypto.js          AES-256-GCM : encrypt/decrypt, hash, scellement de la clé maître
+  link.js            génération/décodage des tokens opaques + codes courts
+  db.js              client Supabase (service_role)
+  routes/
+    links.js         GET  /api/link/:token
+    actions.js       POST /api/actions
+    doors.js         POST /api/actions/:id/doors
+    exports.js       POST /api/actions/:id/export | /summary
+    purge.js         POST /api/actions/:id/purge + purge RGPD automatique
+
+public/
+  index.html         structure HTML uniquement (plus de JS inline volumineux)
+  sw.js              service worker (cache coquille, réseau d'abord)
+  js/
+    config.js        constantes métier (états, libellés, clés localStorage)
+    state.js         état applicatif en mémoire
+    utils.js         esc, adresses, formatage, presse-papiers
+    storage.js       file offline + dernière adresse + badge de synchro
+    api.js           appels HTTP (aucun accès au DOM)
+    views.js         navigation entre vues, création d'action, ouverture d'un lien
+    saisie.js        formulaire terrain, compteur, GPS
+    stats.js         résultats, graphiques SVG, horaires, CSV, purge
+    pwa.js           installation PWA + mises à jour du service worker
+    app.js           point d'entrée (chargé en dernier)
+```
+
+**Test d'intégration serveur** (faux Supabase en mémoire, aucun réseau) :
+
+```bash
+node demo/test_server_modules.js   # 24 assertions : création, liens, doors, export, summary, purge
+```
 
 ## Installation locale
 ```bash
@@ -87,7 +127,7 @@ npm start   # ou : npm run dev
 ## Conformité RGPD
 - **Anonymat des locataires** : aucune identité/nom n'est saisi (arbitrage : pas de nom = pas de contrainte lourde).
 - ⚠️ **Ne jamais écrire de nom de locataire** dans le champ « Détails » (champ libre).
-- **Rétention limitée** : les données (opinion politique + adresse) sont automatiquement purgées **30 jours** après la création de l'action (`src/server.js` → `RETENTION_DAYS`)
+- **Rétention limitée** : les données (opinion politique + adresse) sont automatiquement purgées **30 jours** après la création de l'action (`src/routes/purge.js` → `RETENTION_DAYS`)
 - **Purge automatique** : exécutée au démarrage du serveur + quotidiennement (pas besoin de cron externe)
 - **Droit à l'effacement** : bouton « 🗑️ Supprimer les données » dans la compilation (avec double confirmation) pour effacer immédiatement toutes les portes d'une action
 

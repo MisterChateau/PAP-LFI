@@ -12,12 +12,27 @@ Ce fichier documente l'architecture, les conventions et les pièges du projet **
 ```
 PAP-LFI/
 ├── src/
-│   ├── server.js   # Serveur Express : routes API, CSP/helmet, rate-limit, purge RGPD
-│   ├── db.js       # Client Supabase (service_role prioritaire, fallback anon)
-│   ├── crypto.js   # AES-256-GCM : encrypt/decrypt, hashSecret, safeEqual
-│   └── link.js     # Liens opaques /r/<token> (UUID + clé chiffrés avec APP_SECRET)
+│   ├── server.js       # Point d'assemblage : middlewares + routeurs + écoute
+│   ├── middleware.js   # helmet/CSP, rate limiting, statique, routes SPA
+│   ├── validate.js     # sanitizeInput / sanitizeCode / isValidUUID
+│   ├── linkResolver.js # Codes courts + tokens opaques → { actionId, key, role }
+│   ├── db.js           # Client Supabase (service_role prioritaire, fallback anon)
+│   ├── crypto.js       # AES-256-GCM : encrypt/decrypt, hash, scellement clé maître
+│   ├── link.js         # Génération/décodage des tokens opaques + codes courts
+│   └── routes/
+│       ├── links.js    # GET  /api/link/:token
+│       ├── actions.js  # POST /api/actions
+│       ├── doors.js    # POST /api/actions/:id/doors
+│       ├── exports.js  # POST /api/actions/:id/export | /summary
+│       └── purge.js    # POST /api/actions/:id/purge + purge RGPD auto
 ├── public/
-│   └── index.html  # Front complet (HTML + CSS + JS inline, mobile-first, vanilla)
+│   ├── index.html      # Structure HTML uniquement (CSS + balises <script>)
+│   ├── sw.js           # Service worker (coquille, réseau d'abord)
+│   └── js/             # modules front : config, state, utils, storage, api,
+│                       #                     views, saisie, stats, pwa, app
+├── demo/
+│   ├── server.js       # Serveur de démo local (fichier JSON, sans Supabase)
+│   └── test_server_modules.js  # 24 assertions serveur (faux Supabase en mémoire)
 ├── supabase_schema.sql  # Schéma BDD (tables actions + doors)
 ├── render.yaml     # Blueprint Render
 └── .env.example
@@ -79,7 +94,7 @@ Champs actuels (ordre) :
 - 🔒 **Aucune coordonnée GPS n'est stockée** : seul le texte corrigé par le militant part en BDD.
 
 ### ⚠️ CSP — piège à connaître
-La CSP est configurée dans `src/server.js` (helmet). Elle **doit** autoriser Nominatim :
+La CSP est configurée dans `src/middleware.js` (helmet). Elle **doit** autoriser Nominatim :
 ```js
 connectSrc: ["'self'", "https://nominatim.openstreetmap.org"]
 ```
@@ -145,10 +160,10 @@ La PWA met à jour toute seule, mais **2 bumps sont obligatoires** sinon les té
 restent bloqués sur l'ancienne version :
 
 1. **`CACHE_VERSION`** dans `public/sw.js` (ex. `v2026-10-11f`) → purge l'ancien cache à l'activation.
-2. **`APP_VERSION`** dans `public/index.html` → version visible en pied de page (vérif de déploiement).
+2. **`APP_VERSION`** dans `public/js/config.js` → version visible en pied de page (vérif de déploiement).
 
 Ce qui est **déjà géré automatiquement** (ne pas casser) :
-- `sw.js` servi en `no-cache, no-store` (détection des MAJ) — voir `src/server.js`.
+- `sw.js` servi en `no-cache, no-store` (détection des MAJ) — voir `src/middleware.js`.
 - HTML en `no-store` + **réseau d'abord** dans le `fetch` du SW.
 - `skipWaiting()` + `clients.claim()` → nouvelle version active immédiatement.
 - Reload auto **uniquement s'il y avait déjà un contrôleur** (vraie MAJ) + vérif au retour au premier plan.
@@ -162,8 +177,8 @@ Ce qui est **déjà géré automatiquement** (ne pas casser) :
 
 ## ✅ Checklist avant commit
 
-- [ ] `node --check src/server.js` passe
-- [ ] Le JS inline de `public/index.html` parse sans erreur
+- [ ] `for f in src/*.js src/routes/*.js public/js/*.js; do node --check "$f"; done` passe
+- [ ] `node demo/test_server_modules.js` → 24/24
 - [ ] Si nouvel appel externe → **ajouté à `connectSrc`** dans la CSP
 - [ ] Les valeurs affichées via `innerHTML` sont `esc()`-ées
 - [ ] Pas de n° de rue / n° de porte confondus
