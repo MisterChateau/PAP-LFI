@@ -23,7 +23,7 @@ const ACTION_NAME = 'Démo — Porte-à-porte Quartier Nord';
 const DOORS = [
   // 12 rue de la Paix — immeuble collectif, 4 portes
   { building: '12 rue de la Paix', interaction: 'soutien', electoral: 'inscrit-idf', contact: true, details: 'Ascenseur en panne depuis 3 semaines, personne âgée au 4e.' },
-  { building: '12 rue de la Paix', interaction: 'neutre', electoral: 'inscrit-idf', details: '« Je vote mais je ne crois plus trop à la politique. »' },
+  { building: '12 rue de la Paix', interaction: 'neutre', electoral: 'inscrit-idf', contact: true, details: '« Je vote mais je ne crois plus trop à la politique. »' },
   { building: '12 rue de la Paix', interaction: 'porte-fermee' },
   { building: '12 rue de la Paix', interaction: 'refus', electoral: 'non-aborde', details: 'Hostile, ne veut pas discuter. Resté poli.' },
 
@@ -42,7 +42,7 @@ const DOORS = [
   // 5 avenue Jean Jaurès — 6 portes
   { building: '5 avenue Jean Jaurès', interaction: 'soutien', electoral: 'inscrit-idf', contact: true, details: 'Ancien syndicaliste, veut aider sur les marchés.' },
   { building: '5 avenue Jean Jaurès', interaction: 'soutien', electoral: 'inscrit-idf' },
-  { building: '5 avenue Jean Jaurès', interaction: 'neutre', electoral: 'inscrit-idf', details: 'Écoute, demande le programme sur le logement.' },
+  { building: '5 avenue Jean Jaurès', interaction: 'neutre', electoral: 'inscrit-idf', contact: true, details: 'Écoute, demande le programme sur le logement.' },
   { building: '5 avenue Jean Jaurès', interaction: 'porte-fermee' },
   { building: '5 avenue Jean Jaurès', interaction: 'porte-fermee' },
   { building: '5 avenue Jean Jaurès', interaction: 'refus', electoral: 'non-aborde' },
@@ -68,7 +68,7 @@ const DOORS = [
   // 30 boulevard Voltaire — 6 portes
   { building: '30 boulevard Voltaire', interaction: 'soutien', electoral: 'inscrit-idf', contact: true, details: 'Retraitée, augmentation de la mutuelle.' },
   { building: '30 boulevard Voltaire', interaction: 'refus', electoral: 'non-aborde' },
-  { building: '30 boulevard Voltaire', interaction: 'neutre', electoral: 'inscrit-idf' },
+  { building: '30 boulevard Voltaire', interaction: 'neutre', electoral: 'inscrit-idf', contact: true },
   { building: '30 boulevard Voltaire', interaction: 'porte-fermee' },
   { building: '30 boulevard Voltaire', interaction: 'porte-fermee' },
   { building: '30 boulevard Voltaire', interaction: 'soutien', electoral: 'inscrit-idf' },

@@ -143,7 +143,8 @@ function renderAddressList(doors) {
 
   doors.forEach((door) => {
     const addr = parseAddr(door.building);
-    const key = addr.street + '|' + addr.numRaw;
+    // Clé insensible aux accents/majuscules : « Jean Jaures » = « Jean Jaurès ».
+    const key = normalizeKey(addr.street) + '|' + addr.numRaw;
     let group = groups.get(key);
 
     if (!group) {

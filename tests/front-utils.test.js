@@ -15,7 +15,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'utils
 const context = vm.createContext({ URL, console });
 vm.runInContext(source, context);
 
-const { esc, parseAddr, fmtSlot, extractToken } = context;
+const { esc, parseAddr, fmtSlot, extractToken, normalizeKey } = context;
 
 test('esc : échappe les caractères HTML dangereux', () => {
   assert.equal(esc('<script>'), '&lt;script&gt;');
@@ -69,6 +69,13 @@ test('extractToken : code brut conservé', () => {
 test('extractToken : token long opaque avec points', () => {
   const token = 'aaa.bbb.ccc';
   assert.equal(extractToken(token), token);
+});
+
+test('normalizeKey : accents, casse et espaces ignorés', () => {
+  assert.equal(normalizeKey('5 avenue Jean Jaurès'), '5 avenue jean jaures');
+  assert.equal(normalizeKey('  5   AVENUE  jean jaures '), '5 avenue jean jaures');
+  assert.equal(normalizeKey('Rue des Écoles'), normalizeKey('rue des ecoles'));
+  assert.equal(normalizeKey(null), '');
 });
 
 test('fmtSlot : minutes → heures lisibles', () => {

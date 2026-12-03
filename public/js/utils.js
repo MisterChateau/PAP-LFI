@@ -30,6 +30,23 @@ function parseAddr(building) {
 }
 
 /**
+ * Normalise une chaîne pour comparer des adresses saisies à la main :
+ * minuscules, sans accents, espaces réduits. Sert UNIQUEMENT aux clés de
+ * regroupement (l'affichage garde la saisie d'origine).
+ * Ex. « 5 avenue Jean Jaurès » et « 5 avenue Jean Jaures » → même adresse.
+ * @param {string} value
+ * @returns {string}
+ */
+function normalizeKey(value) {
+  return String(value == null ? '' : value)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Formate un créneau en minutes depuis minuit → « 18h30 ».
  * @param {number} mins
  * @returns {string}
