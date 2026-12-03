@@ -1405,7 +1405,7 @@
         // 📊 Camembert + barres (à partir des compteurs, donc dispo aussi pour les militants)
         renderCharts(total, counts, electoralCounts);
 
-        // ⏰ Meilleure heure — agrégat anonyme, visible par tous (militants inclus)
+        // ⏰ Meilleure heure — réservé aux animateurs/GA (pas demandé pour les militants)
         renderHours();
 
         // 🚫 Le détail par adresse n'est rempli que pour les lecteurs (animateur/GA).
@@ -1490,6 +1490,8 @@
       const barsEl = document.getElementById('hoursBars');
       const bestEl = document.getElementById('bestSlot');
       if (!card) return;
+      // Les militants ne voient pas les horaires : uniquement animateur / GA.
+      if (!(state.role === 'animator' || state.role === 'ga')) { card.classList.add('hidden'); return; }
       const raw = state.hourBuckets || new Map();
       if (!raw.size) { card.classList.add('hidden'); return; }
       card.classList.remove('hidden');
