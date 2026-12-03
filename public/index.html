@@ -512,7 +512,7 @@
               </div>
             </div>
           </div>
-          <label>La porte</label>
+          <label>Porte toquée · résultat</label>
           <div class="interactions" id="doorBox"></div>
 
           <!-- Étape 2 : uniquement si la porte est ouverte -->
@@ -540,9 +540,9 @@
           </div>
 
           <label>Note (optionnel)</label>
-          <textarea id="details" placeholder="Infos matérielles uniquement (logement, propreté, transports...). Pas de nom ni de données personnelles."></textarea>
+          <textarea id="details" placeholder="Préoccupations, thème abordé… (optionnel). Pas de nom ni de données personnelles."></textarea>
 
-          <button class="btn" onclick="submitDoor()">💾 Enregistrer</button>
+          <button class="btn" onclick="submitDoor()">💾 Enregistrer la porte toquée</button>
           <p class="muted" style="font-size:.84rem;margin-top:10px">* Champs obligatoires. 📍 = pré-remplissage GPS (facultatif) : la rue peut être saisie à la main.</p>
         </div>
       </div>
@@ -744,11 +744,11 @@
   <script>
     // 🔖 Version du front (affichée discrètement) — permet de vérifier d'un coup d'œil
     // que le téléphone a bien rechargé la dernière version après un déploiement.
-    const APP_VERSION = '2026-12-03.9';
+    const APP_VERSION = '2026-12-03.10';
     // 1️⃣ État de la porte
     const DOOR_STATES = [
       { id: 'porte-ouverte', label: '🔓 Porte ouverte' },
-      { id: 'porte-fermee',  label: '🚪 Porte fermée' }
+      { id: 'porte-fermee',  label: '🚪 Toquée · personne' }
     ];
     // 2️⃣ Niveau de soutien (seulement si la porte est ouverte)
     const SUPPORTS = [
@@ -758,7 +758,7 @@
     ];
     // Libellés finaux enregistrés en base (4 valeurs).
     const INTERACTIONS = [
-      { id: 'porte-fermee', label: '🚪 Porte fermée' },
+      { id: 'porte-fermee', label: '🚪 Toquée · personne' },
       { id: 'neutre',       label: '🤔 Neutre' },
       { id: 'refus',        label: '🙅 Hostile' },
       { id: 'soutien',      label: '❤️ Favorable' }
@@ -1168,7 +1168,7 @@
       const total = (state.serverTotal || 0) + pending;
       el.innerHTML =
         `<div class="nums"><span>${total}</span></div>` +
-        `<div class="label">portes enregistrées${pending > 0 ? ' · ' + pending + ' en attente' : ''}</div>`;
+        `<div class="label">portes toquées${pending > 0 ? ' · ' + pending + ' en attente' : ''}</div>`;
       const pct = Math.min(100, Math.round((total / PROGRESS_TARGET) * 100));
       document.getElementById('progressFill').style.width = (total === 0 ? 0 : pct) + '%';
     }
@@ -1290,7 +1290,7 @@
       saveLastAddress();
       clearFormKeepStreet();
       if (navigator.onLine) {
-        showStatus('success', '✅ Porte enregistrée !');
+        showStatus('success', '✅ Porte toquée enregistrée !');
         flushQueue(); // envoi en tâche de fond
       } else {
         showStatus('success', '📥 Hors-ligne : porte sauvegardée, envoi dès le retour du réseau.');
@@ -1383,15 +1383,13 @@
           <div class="stats-box">
             <div class="label">${esc(actionName)}</div>
             <div class="big">${total}</div>
-            <div class="label">portes enregistrées</div>
+            <div class="label">portes toquées</div>
           </div>
           <div class="stat-row">
             ${mini('🔓', ouvertes, 'portes ouvertes · ' + pct(ouvertes) + '%')}
-            ${mini('🚪', fermees, 'portes fermées · ' + pct(fermees) + '%')}
-          </div>
-          <div class="stat-row one">
             ${mini('📇', contacts, 'contacts pris · ' + pct(contacts) + '%')}
-          </div>`;
+          </div>
+          <p class="muted" style="font-size:.84rem;margin:6px 0 0">dont ${fermees} portes fermées (${pct(fermees)} %)</p>`;
 
         if (total > 0) {
           let sum = '<div class="chip-row">';
@@ -1574,7 +1572,7 @@
           <div class="chart-title">🚪 Répartition ouvertes / fermées</div>
           ${donutSvg([
             { label: 'Porte ouverte', value: ouvertes, color: '#2E8B57' },
-            { label: 'Porte fermée', value: fermees, color: '#B3000C' }
+            { label: 'Portes fermées', value: fermees, color: '#B3000C' }
           ], total, 'portes')}
         </div>`;
 
@@ -1659,7 +1657,7 @@
     // Double confirmation : avertit que c'est irréversible.
     async function purgeData() {
       if (!state.actionId || !state.cipherKey) return;
-      const premier = confirm('⚠️ Supprimer TOUTES les portes enregistrées pour cette action ?\n\nCette action est irréversible : les adresses et interactions saisies seront définitivement effacées.');
+      const premier = confirm('⚠️ Supprimer TOUTES les portes toquées pour cette action ?\n\nCette action est irréversible : les adresses et interactions saisies seront définitivement effacées.');
       if (!premier) return;
       const second = confirm('❌ Êtes-vous VRAIMENT sûr ?\n\nIl n\'existe aucun moyen de récupérer ces données une fois supprimées. Les équipes devront ressaisir depuis zéro.');
       if (!second) return;
