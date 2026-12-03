@@ -697,10 +697,10 @@
   <script>
     // 🔖 Version du front (affichée discrètement) — permet de vérifier d'un coup d'œil
     // que le téléphone a bien rechargé la dernière version après un déploiement.
-    const APP_VERSION = '2026-12-03.4';
+    const APP_VERSION = '2026-12-03.5';
     const INTERACTIONS = [
       { id: 'porte-fermee', label: '🚪 Porte fermée' },
-      { id: 'indecis',      label: '🤔 Indécis·e' },
+      { id: 'neutre',       label: '🤔 Neutre' },
       { id: 'refus',        label: '🙅 Refus' },
       { id: 'soutien',      label: '❤️ Soutien' }
     ];
@@ -708,7 +708,7 @@
     // Gardé pour que les actions déjà saisies restent lisibles et comptées correctement.
     const LEGACY_INTERACTIONS = {
       'pas-reponse': 'porte-fermee', 'ne-sonne-pas': 'porte-fermee',
-      'sympa': 'indecis', 'interesse': 'indecis', 'porte-ouverte': 'indecis',
+      'sympa': 'neutre', 'interesse': 'neutre', 'porte-ouverte': 'neutre', 'indecis': 'neutre',
       'adherent': 'soutien'
     };
     const normInteraction = (id) => LEGACY_INTERACTIONS[id] || id;
@@ -1224,7 +1224,7 @@
       return { num: Infinity, numRaw: '', street: s };
     }
 
-    function emptyCounts() { return { 'porte-fermee': 0, 'indecis': 0, 'refus': 0, 'soutien': 0 }; }
+    function emptyCounts() { return { 'porte-fermee': 0, 'neutre': 0, 'refus': 0, 'soutien': 0 }; }
 
     async function loadCompil() {
       // 🎭 Animateur/GA → détail complet (dont par adresse).
@@ -1267,14 +1267,14 @@
           contacts = s.contacts || 0;
           counts = {
             'porte-fermee': s.porteFermee || 0,
-            'indecis': s.indecis || 0,
+            'neutre': (s.neutre != null ? s.neutre : s.indecis) || 0,
             'refus': s.refus || 0,
             'soutien': s.soutien || 0
           };
         }
 
         // 🔓 Porte ouverte = quelqu'un a répondu (indécis + refus + soutien).
-        const ouvertes = counts['indecis'] + counts['refus'] + counts['soutien'];
+        const ouvertes = counts['neutre'] + counts['refus'] + counts['soutien'];
         const fermees = Math.max(0, total - ouvertes);
         const pct = (n) => total ? Math.round((n / total) * 100) : 0;
         const mini = (icon, n, label) =>
@@ -1296,7 +1296,7 @@
 
         if (total > 0) {
           let sum = '<div class="chip-row">';
-          ['indecis', 'refus', 'soutien'].forEach(k => {
+          ['neutre', 'refus', 'soutien'].forEach(k => {
             sum += `<span class="chip">${interLabel(k)} : ${counts[k]} <span class="muted">(${pct(counts[k])}%)</span></span> `;
           });
           sum += '</div>';
@@ -1316,7 +1316,7 @@
           const key = a.street + '|' + a.numRaw;
           let g = groups.get(key);
           if (!g) {
-            g = { street: a.street, num: a.num, numRaw: a.numRaw, total: 0, 'porte-fermee': 0, 'indecis': 0, 'refus': 0, 'soutien': 0, contacts: 0 };
+            g = { street: a.street, num: a.num, numRaw: a.numRaw, total: 0, 'porte-fermee': 0, 'neutre': 0, 'refus': 0, 'soutien': 0, contacts: 0 };
             groups.set(key, g);
           }
           g.total++;
@@ -1333,7 +1333,7 @@
         if (addrList) {
           addrList.innerHTML = '';
           list.forEach(g => {
-            const ouv = g['indecis'] + g['refus'] + g['soutien'];
+            const ouv = g['neutre'] + g['refus'] + g['soutien'];
             const ferm = Math.max(0, g.total - ouv);
             const addr = g.numRaw ? `${esc(g.numRaw)} ${esc(g.street)}` : esc(g.street);
             const el = document.createElement('div');
@@ -1343,7 +1343,7 @@
               `<div class="addr-counts">` +
               `<span title="Portes ouvertes">🔓 ${ouv}</span>` +
               `<span title="Portes fermées">🚪 ${ferm}</span>` +
-              `<span title="Indécis·e">🤔 ${g['indecis']}</span>` +
+              `<span title="Neutre">🤔 ${g['neutre']}</span>` +
               `<span title="Refus">🙅 ${g['refus']}</span>` +
               `<span title="Soutien">❤️ ${g['soutien']}</span>` +
               (g.contacts ? `<span title="Contacts pris">📇 ${g.contacts}</span>` : '') +
@@ -1356,7 +1356,7 @@
 
     // 📊 Graphiques SVG purs (aucune dépendance externe → marche hors-ligne)
     const CHART_COLORS = {
-      'indecis': '#F2C230', 'soutien': '#E1000F',
+      'neutre': '#F2C230', 'soutien': '#E1000F',
       'porte-fermee': '#9a9a9a', 'refus': '#101014'
     };
     function renderCharts(total, counts) {
