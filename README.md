@@ -68,6 +68,7 @@ public/
     api.js           appels HTTP (aucun accès au DOM)
     views.js         navigation entre vues, création d'action, ouverture d'un lien
     saisie.js        formulaire terrain, compteur, GPS
+    addresses.js     regroupement par adresse (tolérant aux fautes de frappe)
     stats.js         résultats, graphiques SVG, horaires, CSV, purge
     pwa.js           installation PWA + mises à jour du service worker
     app.js           point d'entrée (chargé en dernier)

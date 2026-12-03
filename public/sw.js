@@ -5,7 +5,7 @@
    🔄 Bumper CACHE_VERSION à chaque mise à jour du front : l'ancien cache est
    supprimé à l'activation, ce qui force les téléphones à reprendre le code neuf. */
 
-const CACHE_VERSION = 'v2026-12-03m';   // ⬅️ incrémenter à chaque livraison de front
+const CACHE_VERSION = 'v2026-12-03n';   // ⬅️ incrémenter à chaque livraison de front
 const CACHE = 'pap-lfi-' + CACHE_VERSION;
 const SHELL = [
   '/',
@@ -21,6 +21,7 @@ const SHELL = [
   '/js/api.js',
   '/js/views.js',
   '/js/saisie.js',
+  '/js/addresses.js',
   '/js/stats.js',
   '/js/pwa.js',
   '/js/app.js',

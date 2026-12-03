@@ -139,39 +139,8 @@ function renderCompilationSummary(el, data) {
  * @param {Object[]} doors
  */
 function renderAddressList(doors) {
-  const groups = new Map();
-
-  doors.forEach((door) => {
-    const addr = parseAddr(door.building);
-    // Clé insensible aux accents/majuscules : « Jean Jaures » = « Jean Jaurès ».
-    const key = normalizeKey(addr.street) + '|' + addr.numRaw;
-    let group = groups.get(key);
-
-    if (!group) {
-      group = {
-        street: addr.street,
-        num: addr.num,
-        numRaw: addr.numRaw,
-        total: 0,
-        'porte-fermee': 0,
-        neutre: 0,
-        refus: 0,
-        soutien: 0,
-        contacts: 0
-      };
-      groups.set(key, group);
-    }
-
-    group.total++;
-    const interaction = normInteraction(door.interaction);
-    if (group[interaction] !== undefined) group[interaction]++;
-    if (door.contact === true) group.contacts++;
-  });
-
-  const sorted = [...groups.values()].sort((a, b) => {
-    const cmp = a.street.localeCompare(b.street, 'fr', { sensitivity: 'base' });
-    return cmp !== 0 ? cmp : a.num - b.num;
-  });
+  // Regroupement (avec tolérance aux fautes de frappe) délégué à addresses.js.
+  const sorted = groupDoorsByAddress(doors);
 
   const listEl = document.getElementById('addrList');
   if (!listEl) return;

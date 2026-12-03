@@ -45,7 +45,7 @@ function post(path, body) {
   const html = await home.text();
   ok('GET / → 200', home.status === 200, `status ${home.status}`);
   ok('HTML sans JS inline volumineux', !html.includes('function flushQueue'), 'modules externes');
-  ok('Les 10 modules sont référencés', (html.match(/\/js\/[a-z]+\.js/g) || []).length === 10);
+  ok('Les 11 modules sont référencés', (html.match(/\/js\/[a-z]+\.js/g) || []).length === 11);
   ok('Polices auto-hébergées (aucun Google Fonts)', !html.includes('fonts.googleapis.com') && html.includes('/fonts/anton-400-latin.woff2'));
 
   for (const asset of ['/js/config.js', '/js/state.js', '/js/utils.js', '/js/storage.js', '/js/api.js',

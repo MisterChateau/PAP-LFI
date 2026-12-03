@@ -7,7 +7,7 @@
  */
 
 /** Version affichée dans le footer — sert à vérifier qu'un téléphone a bien reçu la dernière MAJ. */
-const APP_VERSION = '2026-12-03.14';
+const APP_VERSION = '2026-12-03.15';
 
 /** Objectif indicatif de portes pour la barre de progression (purement visuel). */
 const PROGRESS_TARGET = 100;
