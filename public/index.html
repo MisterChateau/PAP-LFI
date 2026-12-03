@@ -163,19 +163,8 @@
     .gps-inline:hover { background: var(--lfi-violet-soft); }
     .gps-inline:disabled { opacity: .5; cursor: progress; }
 
-    /* 📇 Prise de contact : déclenchée contextuellement (interaction positive).
-       Le bandeau (consentement + ✕) se transforme en section détaillée à la coche. */
-    .contact-prompt { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
-      margin: var(--gap) 0; padding: var(--pad-box); background: rgba(76,2,151,.07);
-      border: 1px dashed rgba(76,2,151,.4); border-radius: var(--r-md); }
-    .contact-consent { display: flex; align-items: center; gap: var(--sp-2); font-size: .84rem; font-weight: 700;
-      color: var(--lfi-violet-deep); cursor: pointer; user-select: none; margin: 0; flex: 1; text-transform: none; letter-spacing: 0; }
-    .contact-consent input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--lfi-violet); margin: 0; }
-    .contact-x { flex: 0 0 auto; background: none; border: none; color: var(--lfi-violet-deep); font-size: 1rem;
-      cursor: pointer; padding: var(--sp-1) var(--sp-2); line-height: 1; border-radius: var(--r-sm); }
-    .contact-x:hover { background: rgba(76,2,151,.12); }
-    .contact-fields { margin: 0 0 var(--gap); padding: var(--pad-box); background: var(--lfi-violet-soft);
-      border: 1px solid rgba(76,2,151,.25); border-radius: var(--r-md); }
+    /* 📇 Prise de contact : bouton toujours visible (bascule contact pris / annulé) */
+    .contact-box { margin: 0 0 var(--gap); }
     a.btn.small.contact-btn.full { display: block; text-align: center; font-size: .74rem; letter-spacing: .3px; padding: var(--sp-3) var(--sp-2); }
 
     /* 📨 Bloc d'accès par lien (accueil, PWA installée) */
@@ -208,7 +197,8 @@
     .how-block .lock { color: var(--lfi-gold); font-weight:700; }
 
     .contact-btn { text-decoration: none; }
-    .contact-btn.done { background: var(--lfi-green, #2E8B57); border-color: var(--lfi-green, #2E8B57); }
+    .contact-btn.done { background: var(--lfi-green, #2E8B57); border-color: var(--lfi-green, #2E8B57); color: #fff; }
+    .contact-box { margin-bottom: var(--gap); }
 
     /* 📇 Stat contacts créés */
     .stats-box.contact-stat {
@@ -273,6 +263,14 @@
     .stats-box .label { font-size:.72rem; opacity:.95; text-transform:uppercase; letter-spacing:2px; font-weight:800; }
 
     .chip-row { margin-bottom: var(--sp-3); }
+    .stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-bottom: var(--gap); }
+    .stat-row.one { grid-template-columns: 1fr; }
+    .stat-mini {
+      background: #fff; border: 1px solid var(--lfi-border); border-radius: var(--r-lg);
+      padding: var(--sp-4); text-align: center;
+    }
+    .stat-mini .mini-big { font-family: 'Anton', sans-serif; font-size: 1.9rem; line-height: 1.1; color: var(--lfi-black); }
+    .stat-mini .mini-label { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--lfi-gray); margin-top: 4px; }
     .chip {
       display:inline-block; background: var(--lfi-violet-soft); color:#3a2360; padding:5px 12px; border-radius:20px;
       font-size:.76rem; font-weight:700; margin:2px; border:1px solid #d3c9e8;
@@ -300,6 +298,12 @@
     table { width: 100%; border-collapse: collapse; font-size: .82rem; }
     th, td { padding: 11px 9px; border-bottom: 1px solid #f0ede7; text-align: left; }
     th { background: var(--lfi-black); color: #fff; position: sticky; top: 0; font-size: .68rem; text-transform: uppercase; letter-spacing: .5px; }
+    /* 📍 Cartes « par adresse » (lisible sur mobile) */
+    .addr-list { display: flex; flex-direction: column; gap: 8px; }
+    .addr-card { border: 1px solid var(--lfi-border); border-radius: 12px; padding: 10px 12px; background: #fff; }
+    .addr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: .88rem; }
+    .addr-head .muted { font-size: .74rem; white-space: nowrap; }
+    .addr-counts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; font-size: .82rem; font-weight: 700; }
     tr:nth-child(even) { background: #faf9f6; }
 
     /* ===== CONSEILS (fiches pratiques LFI) ===== */
@@ -493,18 +497,13 @@
           <label>Interaction</label>
           <div class="interactions" id="interactionsBox"></div>
 
-          <!-- 📇 Prise de contact : le bandeau (consentement + ✕) ne s'affiche QU'APRÈS une interaction positive.
-               À la coche, il révèle le lien Action Populaire. Simplifié le 12/11 : plus d'étage ni de n° de porte. -->
-          <div class="contact-prompt hidden" id="contactPrompt">
-            <label class="contact-consent">
-              <input type="checkbox" id="contactConsent" onchange="toggleContact()">
-              <span>📇 La personne accepte d'être recontactée</span>
-            </label>
-            <button type="button" class="contact-x" onclick="dismissContact()" aria-label="Ignorer">✕</button>
-          </div>
-          <div class="contact-fields hidden" id="contactFields">
-            <a class="btn small contact-btn full" id="contactBtn" href="https://actionpopulaire.fr/contacts/creer/" target="_blank" rel="noopener" onclick="markContactClick()">➕ Créer le contact (Action Populaire)</a>
-            <p class="muted hidden" id="contactDone" style="font-size:.8rem;margin:8px 0 0">✅ Contact enregistré dans la stat de cette porte.</p>
+          <!-- 📇 Prise de contact : bouton TOUJOURS visible.
+               Clic = ouvre le formulaire Action Populaire + coche « contact pris ».
+               Second clic = annule (misclick / finalement pas pris). -->
+          <div class="contact-box">
+            <a class="btn secondary small contact-btn full" id="contactBtn"
+               href="https://actionpopulaire.fr/contacts/creer/" target="_blank" rel="noopener"
+               onclick="return onContactClick(event)">📇 Prise de contact</a>
           </div>
 
           <label>Note (optionnel)</label>
@@ -525,13 +524,10 @@
           </div>
           <!-- 📊 Visualisations (camembert + barres) — injectées par renderCharts() -->
           <div id="compilCharts" class="charts-wrap"></div>
-          <div class="table-wrap" id="compilTableWrap">
-            <table id="compilTable">
-              <thead>
-                <tr><th>Rue</th><th>N°</th><th>Interaction</th><th>Note</th><th>Heure</th></tr>
-              </thead>
-              <tbody></tbody>
-            </table>
+          <!-- 📍 Détail par adresse : réservé aux animateurs/GA (créateur inclus) -->
+          <div id="compilAddr" class="hidden">
+            <h3 class="chart-title" style="margin-top:18px">📍 Réactions par adresse</h3>
+            <div id="addrList" class="addr-list"></div>
           </div>
         </div>
       </div>
@@ -701,18 +697,18 @@
   <script>
     // 🔖 Version du front (affichée discrètement) — permet de vérifier d'un coup d'œil
     // que le téléphone a bien rechargé la dernière version après un déploiement.
-    const APP_VERSION = '2026-12-03.2';
+    const APP_VERSION = '2026-12-03.4';
     const INTERACTIONS = [
-      { id: 'porte-fermee',  label: '🚪 Porte fermée' },
-      { id: 'porte-ouverte', label: '🙂 Porte ouverte' },
-      { id: 'refus',         label: '🙅 Refus' },
-      { id: 'soutien',       label: '❤️ Soutien' }
+      { id: 'porte-fermee', label: '🚪 Porte fermée' },
+      { id: 'indecis',      label: '🤔 Indécis·e' },
+      { id: 'refus',        label: '🙅 Refus' },
+      { id: 'soutien',      label: '❤️ Soutien' }
     ];
     // 🔁 Anciennes pastilles (avant le 03/12/2026) → nouvelle nomenclature à 4 choix.
     // Gardé pour que les actions déjà saisies restent lisibles et comptées correctement.
     const LEGACY_INTERACTIONS = {
       'pas-reponse': 'porte-fermee', 'ne-sonne-pas': 'porte-fermee',
-      'sympa': 'porte-ouverte', 'interesse': 'porte-ouverte', 'indecis': 'porte-ouverte',
+      'sympa': 'indecis', 'interesse': 'indecis', 'porte-ouverte': 'indecis',
       'adherent': 'soutien'
     };
     const normInteraction = (id) => LEGACY_INTERACTIONS[id] || id;
@@ -873,6 +869,7 @@
 
     function exitAction() {
       state.actionId = null; state.cipherKey = ''; state.actionName = ''; state.selectedInteraction = null; state.contactClicked = false;
+      renderContactBtn();
       try { localStorage.removeItem('pap_current_action'); } catch (e) {}
       document.getElementById('action-bar').classList.add('hidden');
       history.replaceState({}, '', '/');
@@ -967,8 +964,8 @@
       // Tout le monde voit les résultats (au moins les stats globales).
       const compilTab = document.getElementById('tab-compil');
       if (compilTab) compilTab.classList.remove('hidden');
-      // Éléments réservés aux animateurs/GA : tableau nominatif, CSV, purge.
-      ['compilTableWrap', 'btnExportCsv', 'btnPurge'].forEach(id => {
+      // Éléments réservés aux animateurs/GA : détail par adresse, CSV, purge.
+      ['compilAddr', 'btnExportCsv', 'btnPurge'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('hidden', !isViewer);
       });
@@ -990,7 +987,7 @@
         if (r.ok) { const d = await r.json(); state.actionName = d.action.name; document.getElementById('actionBarName').innerHTML = '<span class="dot">●</span> ' + esc(d.action.name); }
       } catch(e) {}
       state.selectedInteraction = null;
-      state.contactClicked = false;
+      resetContact();
       // 📌 On ne vide PAS la rue : elle est restaurée depuis la dernière saisie
       // (un rechargement de la PWA ne doit pas faire perdre l'adresse en cours,
       // ni la remplacer par la position GPS courante).
@@ -1003,9 +1000,6 @@
       if (navigator.onLine) flushQueue();
     }
 
-    // 📇 Interactions positives → proposent la prise de contact (reveal contextuel).
-    const POSITIVE_INTERACTIONS = ['porte-ouverte', 'soutien'];
-
     function renderInteractions() {
       const box = document.getElementById('interactionsBox'); box.innerHTML = '';
       INTERACTIONS.forEach(i => {
@@ -1013,59 +1007,72 @@
         el.onclick = () => {
           box.querySelectorAll('.interaction').forEach(x => x.classList.remove('selected'));
           el.classList.add('selected'); state.selectedInteraction = i.id;
-          // 📇 On ne propose la prise de contact que sur une interaction positive.
-          const pos = POSITIVE_INTERACTIONS.includes(normInteraction(i.id));
-          if (pos) { document.getElementById('contactPrompt').classList.remove('hidden'); }
-          else { dismissContact(); }
         };
         box.appendChild(el);
       });
     }
 
-    // 📇 Le bandeau se transforme en section détaillée quand on coche « accepte d'être recontactée ».
-    function toggleContact() {
-      const on = document.getElementById('contactConsent').checked;
-      const f = document.getElementById('contactFields');
-      f.classList.toggle('hidden', !on);
-      if (on) { try { f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }
-    }
-    // ✕ : on ignore la prise de contact pour cette porte (bandeau + section refermés).
-    function dismissContact() {
-      document.getElementById('contactPrompt').classList.add('hidden');
-      document.getElementById('contactFields').classList.add('hidden');
-      document.getElementById('contactDone').classList.add('hidden');
-      const c = document.getElementById('contactConsent'); if (c) c.checked = false;
-      const b = document.getElementById('contactBtn'); if (b) b.classList.remove('done');
-      state.contactClicked = false;
+    // 📇 Bouton « Prise de contact » : toujours visible, bascule marche/arrêt.
+    function renderContactBtn() {
+      const b = document.getElementById('contactBtn');
+      if (!b) return;
+      const on = state.contactClicked === true;
+      b.classList.toggle('done', on);
+      b.innerHTML = on ? '✅ Contact pris · appuyer pour annuler' : '📇 Prise de contact';
     }
 
-    // 📇 Clic sur « Créer le contact » → on retient le fait pour la stat de la porte.
-    // Le lien s'ouvre dans un nouvel onglet : la page reste en place, le drapeau est conservé.
-    function markContactClick() {
+    // 1er clic : ouvre le formulaire Action Populaire (comportement du lien) + coche.
+    // 2e clic : n'ouvre rien, décoche.
+    function onContactClick(e) {
+      if (state.contactClicked === true) {
+        e.preventDefault();
+        state.contactClicked = false;
+        renderContactBtn();
+        return false;
+      }
       state.contactClicked = true;
-      const d = document.getElementById('contactDone'); if (d) d.classList.remove('hidden');
-      const b = document.getElementById('contactBtn'); if (b) b.classList.add('done');
+      renderContactBtn();
+      return true;
+    }
+
+    function resetContact() {
+      state.contactClicked = false;
+      renderContactBtn();
+    }
+
+    // Total serveur — sans jamais envoyer le détail à un simple participant.
+    async function fetchServerTotal() {
+      const isViewer = state.role === 'animator' || state.role === 'ga';
+      try {
+        if (isViewer) {
+          const r = await fetchExport();
+          if (!r.ok) return null;
+          const d = await r.json();
+          return d.total || 0;
+        }
+        const body = state.cipherKey ? { masterKey: state.cipherKey } : { token: state.token };
+        const r = await fetch(`/api/actions/${state.actionId}/summary`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (!r.ok) return null;
+        const d = await r.json();
+        return d.total || 0;
+      } catch (e) { return null; }
     }
 
     async function updateCounter() {
-      if (!state.actionId || !state.cipherKey) return;
-      try {
-        const r = await fetchExport();
-        if (r.ok) {
-          const d = await r.json();
-          state.serverTotal = d.total || 0;
-          renderCounter();
-        }
-      } catch(e) { renderCounter(); }
+      if (!state.actionId || (!state.cipherKey && !state.token)) return;
+      const n = await fetchServerTotal();
+      if (n != null) { state.serverTotal = n; }
+      renderCounter();
     }
 
     // Recharge seulement le total serveur (plus léger, sans re-rendre la liste).
     async function refreshServerTotal() {
-      if (!state.actionId || !state.cipherKey) return;
-      try {
-        const r = await fetchExport();
-        if (r.ok) { const d = await r.json(); state.serverTotal = d.total || 0; renderCounter(); }
-      } catch(e) {}
+      if (!state.actionId || (!state.cipherKey && !state.token)) return;
+      const n = await fetchServerTotal();
+      if (n != null) { state.serverTotal = n; renderCounter(); }
     }
 
     // ⚡ Compteur OPTIMISTE : total confirmé serveur + portes encore en file locale.
@@ -1170,10 +1177,8 @@
     }
 
     async function submitDoor() {
-      // 📇 L'étage/le n° de porte ne sont enregistrés QUE si la personne a donné son accord.
-      const consent = !!(document.getElementById('contactConsent') || {}).checked;
-      const contact = state.contactClicked === true; // 📇 clic sur « Créer le contact »
-      // 📌 Simplifié : plus de saisie étage / n° de porte (12/11/2026)
+      // 📌 Plus de saisie étage / n° de porte (12/11), plus de case consentement (03/12).
+      const contact = state.contactClicked === true; // 📇 « contact pris » (bouton basculant)
       const floor = '';
       const doorNumber = '';
       const streetNumber = document.getElementById('streetNumber').value.trim();
@@ -1207,119 +1212,157 @@
     function clearFormKeepStreet() {
       document.getElementById('details').value = '';
       state.selectedInteraction = null;
-      state.contactClicked = false;
       renderInteractions();
-      // On referme la prise de contact (réinitialisée à chaque porte).
-      dismissContact();
+      resetContact(); // 📇 repart à zéro pour la porte suivante
     }
 
+    // Petite aide : décompose « 12 rue de la Paix » en numéro + rue.
+    function parseAddr(b) {
+      const s = String(b == null ? '' : b).trim();
+      const m = s.match(/^(\d+)\s*[\s,]*\s*(.*)$/);
+      if (m) return { num: parseInt(m[1], 10), numRaw: m[1], street: (m[2] || '').trim() };
+      return { num: Infinity, numRaw: '', street: s };
+    }
+
+    function emptyCounts() { return { 'porte-fermee': 0, 'indecis': 0, 'refus': 0, 'soutien': 0 }; }
+
     async function loadCompil() {
-      // 🎭 On peut charger la compilation avec la clé maître (créateur/participant)
-      // OU avec le token (animateur/GA → déchiffrement côté serveur).
+      // 🎭 Animateur/GA → détail complet (dont par adresse).
+      // Participant simple → stats globales seulement (aucune donnée par adresse).
       if (!state.actionId || (!state.cipherKey && !state.token)) return;
-      const statsEl = document.getElementById('compilStats'); const tbody = document.querySelector('#compilTable tbody');
-      statsEl.innerHTML = '<p class="muted">Chargement...</p>'; tbody.innerHTML = '';
+      const statsEl = document.getElementById('compilStats');
+      const chartsEl = document.getElementById('compilCharts');
+      statsEl.innerHTML = '<p class="muted">Chargement...</p>';
+      if (chartsEl) chartsEl.innerHTML = '';
       const isViewer = state.role === 'animator' || state.role === 'ga';
       try {
-        let d, counts, contacts;
-        if (isViewer || state.cipherKey) {
-          // Animateur/GA OU clé maître présente → détail complet via /export.
+        let total = 0, counts = emptyCounts(), contacts = 0, doors = [];
+        let actionName = state.actionName || 'Action';
+
+        if (isViewer) {
+          // Animateur/GA → détail complet via /export (le participant n'y a pas droit).
           const r = await fetchExport();
-          d = await r.json();
+          const d = await r.json();
           if (!r.ok) throw new Error(d.error || 'Erreur');
-          counts = {};
-          (d.doors || []).forEach(x => { const k = normInteraction(x.interaction); counts[k] = (counts[k]||0)+1; });
-          contacts = (d.doors || []).filter(x => x.contact === true).length;
+          doors = d.doors || [];
+          total = typeof d.total === 'number' ? d.total : doors.length;
+          actionName = (d.action && d.action.name) || actionName;
+          doors.forEach(x => {
+            const k = normInteraction(x.interaction);
+            if (counts[k] !== undefined) counts[k]++;
+            if (x.contact === true) contacts++;
+          });
+          lastCompilDoors = doors; // 📄 pour l'export CSV (toujours complet)
         } else {
-          // Participant par lien : stats AGRÉGÉES uniquement (aucune donnée perso).
+          // Participant par lien : compteurs AGRÉGÉS uniquement.
+          // Participant : on n'envoie QUE de quoi calculer des compteurs.
+          const body = state.cipherKey ? { masterKey: state.cipherKey } : { token: state.token };
           const r = await fetch(`/api/actions/${state.actionId}/summary`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token: state.token })
+            body: JSON.stringify(body)
           });
-          d = await r.json();
-          if (!r.ok) throw new Error(d.error || 'Erreur');
-          contacts = d.contacts || 0;
-          const map = { porteFermee: 'Porte fermée', porteOuverte: 'Porte ouverte', refus: 'Refus', soutien: 'Soutien' };
-          counts = {};
-          Object.entries(map).forEach(([k, label]) => { if (d[k]) counts[label] = d[k]; });
-          d = { action: { name: state.actionName || 'Action' }, total: d.total, doors: [] };
+          const s = await r.json();
+          if (!r.ok) throw new Error(s.error || 'Erreur');
+          total = s.total || 0;
+          contacts = s.contacts || 0;
+          counts = {
+            'porte-fermee': s.porteFermee || 0,
+            'indecis': s.indecis || 0,
+            'refus': s.refus || 0,
+            'soutien': s.soutien || 0
+          };
         }
+
+        // 🔓 Porte ouverte = quelqu'un a répondu (indécis + refus + soutien).
+        const ouvertes = counts['indecis'] + counts['refus'] + counts['soutien'];
+        const fermees = Math.max(0, total - ouvertes);
+        const pct = (n) => total ? Math.round((n / total) * 100) : 0;
+        const mini = (icon, n, label) =>
+          `<div class="stat-mini"><div class="mini-big">${icon} ${n}</div><div class="mini-label">${label}</div></div>`;
+
         statsEl.innerHTML = `
           <div class="stats-box">
-            <div class="label">${esc(d.action.name)}</div>
-            <div class="big">${d.total}</div>
+            <div class="label">${esc(actionName)}</div>
+            <div class="big">${total}</div>
             <div class="label">portes enregistrées</div>
+          </div>
+          <div class="stat-row">
+            ${mini('🔓', ouvertes, 'portes ouvertes · ' + pct(ouvertes) + '%')}
+            ${mini('🚪', fermees, 'portes fermées · ' + pct(fermees) + '%')}
+          </div>
+          <div class="stat-row one">
+            ${mini('📇', contacts, 'contacts pris · ' + pct(contacts) + '%')}
           </div>`;
-        // 📇 Stat « contacts créés » (clics sur Créer le contact dans Action Populaire)
-        statsEl.innerHTML += `
-          <div class="stats-box contact-stat">
-            <div class="label">📇 Contacts créés</div>
-            <div class="big">${contacts || 0}</div>
-            <div class="label">${d.total ? Math.round(((contacts || 0) / d.total) * 100) : 0}% des portes</div>
-          </div>`;
-        if (d.total > 0) {
+
+        if (total > 0) {
           let sum = '<div class="chip-row">';
-          Object.entries(counts).forEach(([k,v]) => { const label = (INTERACTIONS.find(i=>i.id===k)||{}).label || k; sum += `<span class="chip">${label} : ${v}</span> `; });
-          sum += '</div>'; statsEl.innerHTML += sum;
+          ['indecis', 'refus', 'soutien'].forEach(k => {
+            sum += `<span class="chip">${interLabel(k)} : ${counts[k]} <span class="muted">(${pct(counts[k])}%)</span></span> `;
+          });
+          sum += '</div>';
+          statsEl.innerHTML += sum;
         }
-        // 📊 Visualisation : camembert (répartition) + barres (par interaction)
-        renderCharts(d.doors || [], counts);
-        // 🚫 Le tableau nominatif n'est rempli que pour les lecteurs (animateur/GA).
+
+        // 📊 Camembert + barres (à partir des compteurs, donc dispo aussi pour les militants)
+        renderCharts(total, counts);
+
+        // 🚫 Le détail par adresse n'est rempli que pour les lecteurs (animateur/GA).
         if (!isViewer) return;
-        // Tri : regroupé par rue → puis par numéro de rue (numérique) → puis par date.
-        // On parse le champ `building` (colonne DB) au format « <n°> <rue> ».
-        const parseAddr = (b) => {
-          const s = String(b == null ? '' : b).trim();
-          const m = s.match(/^(\d+)\s*[\s,]*\s*(.*)$/); // « 12 rue X » ou « 12, rue X »
-          if (m) return { num: parseInt(m[1], 10), numRaw: m[1], street: (m[2] || '').trim() };
-          return { num: Infinity, numRaw: '', street: s }; // pas de numéro : en fin de groupe
-        };
-        const sorted = [...d.doors].sort((a, b) => {
-          const A = parseAddr(a.building), B = parseAddr(b.building);
-          const streetCmp = A.street.localeCompare(B.street, 'fr', { sensitivity: 'base' });
-          if (streetCmp !== 0) return streetCmp;
-          if (A.num !== B.num) return A.num - B.num;
-          return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+
+        // ---- 📍 Réactions par adresse (regroupement n° + rue) ----
+        const groups = new Map();
+        doors.forEach(door => {
+          const a = parseAddr(door.building);
+          const key = a.street + '|' + a.numRaw;
+          let g = groups.get(key);
+          if (!g) {
+            g = { street: a.street, num: a.num, numRaw: a.numRaw, total: 0, 'porte-fermee': 0, 'indecis': 0, 'refus': 0, 'soutien': 0, contacts: 0 };
+            groups.set(key, g);
+          }
+          g.total++;
+          const k = normInteraction(door.interaction);
+          if (g[k] !== undefined) g[k]++;
+          if (door.contact === true) g.contacts++;
         });
-        lastCompilDoors = sorted; // 📄 pour l'export CSV (toujours complet)
-        // 🧩 Colonnes ADAPTATIVES : on masque la colonne Note quand elle est vide → pas de colonnes fantômes.
-        const nonEmpty = (v) => v != null && String(v).trim() !== '';
-        const hasDetails = sorted.some(x => nonEmpty(x.details));
-        const COLS = [
-          { key: 'street',  label: 'Rue',         on: true },
-          { key: 'num',     label: 'N°',          on: true },
-          { key: 'inter',   label: 'Interaction', on: true },
-          { key: 'contact', label: '📇 Contact',  on: true },
-          { key: 'details', label: 'Note',        on: hasDetails },
-          { key: 'time',    label: 'Heure',       on: true }
-        ];
-        document.querySelector('#compilTable thead tr').innerHTML = COLS.filter(c => c.on).map(c => `<th>${c.label}</th>`).join('');
-        // Encodage HTML de chaque valeur pour éviter tout XSS à l'affichage
-        sorted.forEach(door => {
-          const tr = document.createElement('tr');
-          const addr = parseAddr(door.building);
-          const cells = {
-            street: esc(addr.street), num: esc(addr.numRaw),
-            inter: esc(interLabel(door.interaction)), details: esc(door.details),
-            contact: door.contact === true ? '✅' : '—',
-            time: door.createdAt ? new Date(door.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : ''
-          };
-          tr.innerHTML = COLS.filter(c => c.on).map(c => `<td>${cells[c.key]}</td>`).join('');
-          tbody.appendChild(tr);
+        const list = [...groups.values()].sort((A, B) => {
+          const cmp = A.street.localeCompare(B.street, 'fr', { sensitivity: 'base' });
+          return cmp !== 0 ? cmp : A.num - B.num;
         });
-      } catch (e) { statsEl.innerHTML = `<div class="status error">Erreur : ${e.message}${e.message.includes('incorrecte')?' — vérifiez la clé.':''}</div>`; }
+
+        const addrList = document.getElementById('addrList');
+        if (addrList) {
+          addrList.innerHTML = '';
+          list.forEach(g => {
+            const ouv = g['indecis'] + g['refus'] + g['soutien'];
+            const ferm = Math.max(0, g.total - ouv);
+            const addr = g.numRaw ? `${esc(g.numRaw)} ${esc(g.street)}` : esc(g.street);
+            const el = document.createElement('div');
+            el.className = 'addr-card';
+            el.innerHTML =
+              `<div class="addr-head"><b>${addr}</b><span class="muted">${g.total} porte${g.total > 1 ? 's' : ''}</span></div>` +
+              `<div class="addr-counts">` +
+              `<span title="Portes ouvertes">🔓 ${ouv}</span>` +
+              `<span title="Portes fermées">🚪 ${ferm}</span>` +
+              `<span title="Indécis·e">🤔 ${g['indecis']}</span>` +
+              `<span title="Refus">🙅 ${g['refus']}</span>` +
+              `<span title="Soutien">❤️ ${g['soutien']}</span>` +
+              (g.contacts ? `<span title="Contacts pris">📇 ${g.contacts}</span>` : '') +
+              `</div>`;
+            addrList.appendChild(el);
+          });
+        }
+      } catch (e) { statsEl.innerHTML = `<div class="status error">Erreur : ${e.message}${e.message.includes('incorrecte') ? ' — vérifiez la clé.' : ''}</div>`; }
     }
 
     // 📊 Graphiques SVG purs (aucune dépendance externe → marche hors-ligne)
     const CHART_COLORS = {
-      'porte-ouverte': '#2E8B57', 'soutien': '#E1000F',
+      'indecis': '#F2C230', 'soutien': '#E1000F',
       'porte-fermee': '#9a9a9a', 'refus': '#101014'
     };
-    function renderCharts(doors, counts) {
+    function renderCharts(total, counts) {
       const wrap = document.getElementById('compilCharts');
       if (!wrap) return;
       const entries = Object.entries(counts).filter(([, v]) => v > 0);
-      const total = doors.length;
       if (!total) { wrap.innerHTML = ''; return; }
 
       // --- CAMEMBERT (donut SVG) ---

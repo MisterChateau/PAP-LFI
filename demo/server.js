@@ -118,7 +118,8 @@ app.post('/api/actions', createLimiter, (req, res) => {
 app.get('/api/link/:token', (req, res) => {
   const decoded = decodeToken(req.params.token);
   if (!decoded) return res.status(400).json({ error: 'Lien invalide ou expiré.' });
-  res.json({ actionId: decoded.actionId, key: decoded.key });
+  // 🧪 DEMO_ROLE=animator permet de tester la vue animateur en local.
+  res.json({ actionId: decoded.actionId, key: decoded.key, role: process.env.DEMO_ROLE || 'participant' });
 });
 
 // POST /api/actions/:id/doors

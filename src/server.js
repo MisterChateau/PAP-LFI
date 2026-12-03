@@ -563,7 +563,7 @@ app.post('/api/actions/:id/export', async (req, res) => {
  * Body : { masterKey?: string, token?: string }
  *   • masterKey → déchiffre directement (créateur / participant).
  *   • token (animateur/GA) → le serveur déchiffre via la clé scellée (migration 002).
- * Retour : { total, porteFermee, porteOuverte, refus, soutien, positifs, pourcentage_positifs, contacts, pourcentage_contacts }
+ * Retour : { total, porteFermee, porteOuverte, indecis, refus, soutien, positifs, pourcentage_positifs, contacts, pourcentage_contacts }
  */
 app.post('/api/actions/:id/summary', async (req, res) => {
   try {
@@ -610,12 +610,12 @@ app.post('/api/actions/:id/summary', async (req, res) => {
     if (errDoors) throw errDoors;
 
     // Comptage par type d'interaction (déchiffrement éphémère, aucun détail renvoyé)
-    // 📊 Nomenclature à 4 choix (03/12/2026) : Porte fermée / Porte ouverte / Refus / Soutien.
+    // 📊 Nomenclature à 4 choix (03/12/2026) : Porte fermée / Indécis·e / Refus / Soutien.
     // Les libellés historiques (7 pastilles) sont normalisés : les actions déjà saisies
     // restent comptées dans la bonne catégorie.
-    const counts = { porteFermee: 0, porteOuverte: 0, refus: 0, soutien: 0 };
+    const counts = { porteFermee: 0, indecis: 0, refus: 0, soutien: 0 };
     // 🔙 Compat : anciens champs encore renvoyés (bot Telegram pas forcément redéployé).
-    const legacy = { sympathique: 0, interesse: 0, adherent: 0, indecis: 0, absent: 0, neSonnePas: 0 };
+    const legacy = { sympathique: 0, interesse: 0, adherent: 0, absent: 0, neSonnePas: 0 };
     for (const d of doors || []) {
       if (!d.interaction) continue;
       const v = decrypt(d.interaction, decryptKey) || '';
@@ -623,25 +623,27 @@ app.post('/api/actions/:id/summary', async (req, res) => {
       if (s.includes('fermée') || s.includes('fermee') || s.includes('pas de réponse') || s.includes('pas de reponse') || s.includes('ne sonne pas')) counts.porteFermee++;
       else if (s.includes('refus')) counts.refus++;
       else if (s.includes('soutien') || s.includes('adhérent') || s.includes('adherent')) counts.soutien++;
-      else if (s.includes('ouverte') || s.includes('sympa') || s.includes('intéress') || s.includes('interess') || s.includes('indécis') || s.includes('indecis')) counts.porteOuverte++;
+      else if (s.includes('indécis') || s.includes('indecis') || s.includes('ouverte') || s.includes('sympa') || s.includes('intéress') || s.includes('interess')) counts.indecis++;
 
-      // Compat anciens champs
+      // Compat anciens champs (ancien bot)
       if (s.includes('sympa')) legacy.sympathique++;
       else if (s.includes('intéress') || s.includes('interess')) legacy.interesse++;
       else if (s.includes('adhérent') || s.includes('adherent')) legacy.adherent++;
-      else if (s.includes('indécis') || s.includes('indecis')) legacy.indecis++;
       else if (s.includes('pas de réponse') || s.includes('pas de reponse')) legacy.absent++;
       else if (s.includes('ne sonne pas')) legacy.neSonnePas++;
     }
     const total = (doors || []).length;
-    const positifs = counts.porteOuverte + counts.soutien;
-    // 📇 Contacts créés dans Action Populaire (clics sur le bouton pendant la saisie).
+    // 🔓 Porte ouverte = quelqu'un a répondu (indécis + refus + soutien).
+    const porteOuverte = counts.indecis + counts.refus + counts.soutien;
+    const positifs = counts.indecis + counts.soutien;
+    // 📇 Contacts créés dans Action Populaire (bouton « Prise de contact » coché).
     const contacts = (doors || []).filter((d) => d.contact === true).length;
     res.json({
       total,
       ...counts,
+      porteOuverte,
+      porteFermeeTotal: counts.porteFermee,
       ...legacy,
-      // `refus` est déjà dans counts
       positifs,
       pourcentage_positifs: total ? Math.round((positifs / total) * 100) : 0,
       contacts,
