@@ -701,16 +701,22 @@
   <script>
     // 🔖 Version du front (affichée discrètement) — permet de vérifier d'un coup d'œil
     // que le téléphone a bien rechargé la dernière version après un déploiement.
-    const APP_VERSION = '2026-12-03.1';
+    const APP_VERSION = '2026-12-03.2';
     const INTERACTIONS = [
-      { id: 'pas-reponse', label: '📬 Pas de réponse' },
-      { id: 'sympa', label: '😊 Sympathique' },
-      { id: 'interesse', label: '🤝 Intéressé·e' },
-      { id: 'adherent', label: '❤️ Adhérent·e' },
-      { id: 'indecis', label: '🗳️ Indécis·e' },
-      { id: 'refus', label: '🙅 Refus / hostile' },
-      { id: 'ne-sonne-pas', label: '♿ Ne sonne pas' }
+      { id: 'porte-fermee',  label: '🚪 Porte fermée' },
+      { id: 'porte-ouverte', label: '🙂 Porte ouverte' },
+      { id: 'refus',         label: '🙅 Refus' },
+      { id: 'soutien',       label: '❤️ Soutien' }
     ];
+    // 🔁 Anciennes pastilles (avant le 03/12/2026) → nouvelle nomenclature à 4 choix.
+    // Gardé pour que les actions déjà saisies restent lisibles et comptées correctement.
+    const LEGACY_INTERACTIONS = {
+      'pas-reponse': 'porte-fermee', 'ne-sonne-pas': 'porte-fermee',
+      'sympa': 'porte-ouverte', 'interesse': 'porte-ouverte', 'indecis': 'porte-ouverte',
+      'adherent': 'soutien'
+    };
+    const normInteraction = (id) => LEGACY_INTERACTIONS[id] || id;
+    const interLabel = (id) => (INTERACTIONS.find(i => i.id === normInteraction(id)) || {}).label || id || '';
     const PROGRESS_TARGET = 100; // objectif indicatif pour la barre
 
     /* ===== 🔌 FILE D'ATTENTE OFFLINE-FIRST =====
@@ -998,7 +1004,7 @@
     }
 
     // 📇 Interactions positives → proposent la prise de contact (reveal contextuel).
-    const POSITIVE_INTERACTIONS = ['sympa', 'interesse', 'adherent'];
+    const POSITIVE_INTERACTIONS = ['porte-ouverte', 'soutien'];
 
     function renderInteractions() {
       const box = document.getElementById('interactionsBox'); box.innerHTML = '';
@@ -1008,7 +1014,7 @@
           box.querySelectorAll('.interaction').forEach(x => x.classList.remove('selected'));
           el.classList.add('selected'); state.selectedInteraction = i.id;
           // 📇 On ne propose la prise de contact que sur une interaction positive.
-          const pos = POSITIVE_INTERACTIONS.includes(i.id);
+          const pos = POSITIVE_INTERACTIONS.includes(normInteraction(i.id));
           if (pos) { document.getElementById('contactPrompt').classList.remove('hidden'); }
           else { dismissContact(); }
         };
@@ -1222,7 +1228,7 @@
           d = await r.json();
           if (!r.ok) throw new Error(d.error || 'Erreur');
           counts = {};
-          (d.doors || []).forEach(x => { counts[x.interaction] = (counts[x.interaction]||0)+1; });
+          (d.doors || []).forEach(x => { const k = normInteraction(x.interaction); counts[k] = (counts[k]||0)+1; });
           contacts = (d.doors || []).filter(x => x.contact === true).length;
         } else {
           // Participant par lien : stats AGRÉGÉES uniquement (aucune donnée perso).
@@ -1233,7 +1239,7 @@
           d = await r.json();
           if (!r.ok) throw new Error(d.error || 'Erreur');
           contacts = d.contacts || 0;
-          const map = { sympathique: 'Sympathique', interesse: 'Intéressé', adherent: 'Adhérent', indecis: 'Indécis', absent: 'Pas de réponse', refus: 'Refus', neSonnePas: 'Ne sonne pas' };
+          const map = { porteFermee: 'Porte fermée', porteOuverte: 'Porte ouverte', refus: 'Refus', soutien: 'Soutien' };
           counts = {};
           Object.entries(map).forEach(([k, label]) => { if (d[k]) counts[label] = d[k]; });
           d = { action: { name: state.actionName || 'Action' }, total: d.total, doors: [] };
@@ -1291,11 +1297,10 @@
         // Encodage HTML de chaque valeur pour éviter tout XSS à l'affichage
         sorted.forEach(door => {
           const tr = document.createElement('tr');
-          const interLabel = (INTERACTIONS.find(i=>i.id===door.interaction)||{}).label || door.interaction || '';
           const addr = parseAddr(door.building);
           const cells = {
             street: esc(addr.street), num: esc(addr.numRaw),
-            inter: esc(interLabel), details: esc(door.details),
+            inter: esc(interLabel(door.interaction)), details: esc(door.details),
             contact: door.contact === true ? '✅' : '—',
             time: door.createdAt ? new Date(door.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : ''
           };
@@ -1307,8 +1312,8 @@
 
     // 📊 Graphiques SVG purs (aucune dépendance externe → marche hors-ligne)
     const CHART_COLORS = {
-      sympathique: '#2E8B57', interesse: '#4C0297', adherent: '#E1000F',
-      indecis: '#F2C230', absent: '#9a9a9a', refus: '#101014', neSonnePas: '#c9c4bb'
+      'porte-ouverte': '#2E8B57', 'soutien': '#E1000F',
+      'porte-fermee': '#9a9a9a', 'refus': '#101014'
     };
     function renderCharts(doors, counts) {
       const wrap = document.getElementById('compilCharts');
@@ -1370,7 +1375,7 @@
       // 📄 CSV reconstruit depuis les DONNÉES (toutes les colonnes), jamais depuis le tableau
       // à l'écran (dont les colonnes vides sont masquées) → export complet et toujours aligné.
       const rows = lastCompilDoors || [];
-      const interLabelCsv = (id) => (INTERACTIONS.find(i => i.id === id) || {}).label || id || '';
+      const interLabelCsv = (id) => interLabel(id);
       const parseAddrCsv = (b) => {
         const s = String(b == null ? '' : b).trim();
         const m = s.match(/^(\d+)\s*[\s,]*\s*(.*)$/);

@@ -563,7 +563,7 @@ app.post('/api/actions/:id/export', async (req, res) => {
  * Body : { masterKey?: string, token?: string }
  *   • masterKey → déchiffre directement (créateur / participant).
  *   • token (animateur/GA) → le serveur déchiffre via la clé scellée (migration 002).
- * Retour : { total, sympathique, interesse, adherent, indecis, absent, refus, neSonnePas, positifs, pourcentage_positifs, contacts, pourcentage_contacts }
+ * Retour : { total, porteFermee, porteOuverte, refus, soutien, positifs, pourcentage_positifs, contacts, pourcentage_contacts }
  */
 app.post('/api/actions/:id/summary', async (req, res) => {
   try {
@@ -610,29 +610,38 @@ app.post('/api/actions/:id/summary', async (req, res) => {
     if (errDoors) throw errDoors;
 
     // Comptage par type d'interaction (déchiffrement éphémère, aucun détail renvoyé)
-    const counts = {
-      sympathique: 0, interesse: 0, adherent: 0, indecis: 0,
-      absent: 0, refus: 0, neSonnePas: 0
-    };
+    // 📊 Nomenclature à 4 choix (03/12/2026) : Porte fermée / Porte ouverte / Refus / Soutien.
+    // Les libellés historiques (7 pastilles) sont normalisés : les actions déjà saisies
+    // restent comptées dans la bonne catégorie.
+    const counts = { porteFermee: 0, porteOuverte: 0, refus: 0, soutien: 0 };
+    // 🔙 Compat : anciens champs encore renvoyés (bot Telegram pas forcément redéployé).
+    const legacy = { sympathique: 0, interesse: 0, adherent: 0, indecis: 0, absent: 0, neSonnePas: 0 };
     for (const d of doors || []) {
       if (!d.interaction) continue;
       const v = decrypt(d.interaction, decryptKey) || '';
       const s = v.toLowerCase();
-      if (s.includes('sympa')) counts.sympathique++;
-      else if (s.includes('intéress') || s.includes('interess')) counts.interesse++;
-      else if (s.includes('adhérent') || s.includes('adherent')) counts.adherent++;
-      else if (s.includes('indécis') || s.includes('indecis')) counts.indecis++;
-      else if (s.includes('pas de réponse') || s.includes('pas de reponse')) counts.absent++;
+      if (s.includes('fermée') || s.includes('fermee') || s.includes('pas de réponse') || s.includes('pas de reponse') || s.includes('ne sonne pas')) counts.porteFermee++;
       else if (s.includes('refus')) counts.refus++;
-      else if (s.includes('ne sonne pas')) counts.neSonnePas++;
+      else if (s.includes('soutien') || s.includes('adhérent') || s.includes('adherent')) counts.soutien++;
+      else if (s.includes('ouverte') || s.includes('sympa') || s.includes('intéress') || s.includes('interess') || s.includes('indécis') || s.includes('indecis')) counts.porteOuverte++;
+
+      // Compat anciens champs
+      if (s.includes('sympa')) legacy.sympathique++;
+      else if (s.includes('intéress') || s.includes('interess')) legacy.interesse++;
+      else if (s.includes('adhérent') || s.includes('adherent')) legacy.adherent++;
+      else if (s.includes('indécis') || s.includes('indecis')) legacy.indecis++;
+      else if (s.includes('pas de réponse') || s.includes('pas de reponse')) legacy.absent++;
+      else if (s.includes('ne sonne pas')) legacy.neSonnePas++;
     }
     const total = (doors || []).length;
-    const positifs = counts.sympathique + counts.interesse + counts.adherent + counts.indecis;
+    const positifs = counts.porteOuverte + counts.soutien;
     // 📇 Contacts créés dans Action Populaire (clics sur le bouton pendant la saisie).
     const contacts = (doors || []).filter((d) => d.contact === true).length;
     res.json({
       total,
       ...counts,
+      ...legacy,
+      // `refus` est déjà dans counts
       positifs,
       pourcentage_positifs: total ? Math.round((positifs / total) * 100) : 0,
       contacts,
