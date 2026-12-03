@@ -316,6 +316,7 @@
     th, td { padding: 11px 9px; border-bottom: 1px solid #f0ede7; text-align: left; }
     th { background: var(--lfi-black); color: #fff; position: sticky; top: 0; font-size: .68rem; text-transform: uppercase; letter-spacing: .5px; }
     /* 📍 Cartes « par adresse » (lisible sur mobile) */
+    .compil-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--lfi-border); }
     .addr-list { display: flex; flex-direction: column; gap: 8px; }
     .addr-card { border: 1px solid var(--lfi-border); border-radius: 12px; padding: 10px 12px; background: #fff; }
     .addr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: .88rem; }
@@ -550,10 +551,6 @@
       <div id="sub-compil" class="hidden">
         <div class="card">
           <div id="compilStats"></div>
-          <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-            <button id="btnExportCsv" class="btn secondary small" onclick="exportCsv()">⬇️ Exporter CSV</button>
-            <button id="btnPurge" class="btn danger small" onclick="purgeData()">🗑️ Supprimer les données</button>
-          </div>
           <!-- 📊 Visualisations (camembert + barres) — injectées par renderCharts() -->
           <div id="compilCharts" class="charts-wrap"></div>
           <!-- ⏰ Meilleure heure (animateur/GA : nécessite l'horodatage des portes) -->
@@ -572,6 +569,12 @@
           <div id="compilAddr" class="hidden">
             <h3 class="chart-title" style="margin-top:18px">📍 Réactions par adresse</h3>
             <div id="addrList" class="addr-list"></div>
+          </div>
+
+          <!-- 🧰 Actions de fin de page : export et suppression (animateur/GA) -->
+          <div class="compil-actions">
+            <button id="btnExportCsv" class="btn secondary small" onclick="exportCsv()">⬇️ Exporter CSV</button>
+            <button id="btnPurge" class="btn danger small" onclick="purgeData()">🗑️ Supprimer les données</button>
           </div>
         </div>
       </div>
@@ -741,7 +744,7 @@
   <script>
     // 🔖 Version du front (affichée discrètement) — permet de vérifier d'un coup d'œil
     // que le téléphone a bien rechargé la dernière version après un déploiement.
-    const APP_VERSION = '2026-12-03.7';
+    const APP_VERSION = '2026-12-03.8';
     // 1️⃣ État de la porte
     const DOOR_STATES = [
       { id: 'porte-ouverte', label: '🔓 Porte ouverte' },
