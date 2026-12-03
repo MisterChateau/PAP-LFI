@@ -34,6 +34,9 @@ create table if not exists public.doors (
   details text,
   -- 📇 true si le militant a créé un contact Action Populaire pendant cette porte
   contact boolean not null default false,
+  -- 🗳️ Situation électorale (chiffrée) : non-aborde | inscrit-idf | inscrit-ailleurs |
+  --    ne-peut-pas | ne-veut-pas
+  electoral text,
   created_at timestamptz not null default now()
 );
 

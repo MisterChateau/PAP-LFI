@@ -364,7 +364,7 @@ app.post('/api/actions/:id/doors', async (req, res) => {
     if (!isValidUUID(actionId)) {
       return res.status(400).json({ error: 'Identifiant d\'action invalide.' });
     }
-    const { teamCode, cipherKey, building, floor, doorNumber, interaction, details, contact } = req.body || {};
+    const { teamCode, cipherKey, building, floor, doorNumber, interaction, details, contact, electoral } = req.body || {};
     // 📇 Indicateur agrégé (stat « contacts créés ») — jamais de donnée nominative.
     const sContact = contact === true;
 
@@ -375,6 +375,8 @@ app.post('/api/actions/:id/doors', async (req, res) => {
     const sDetails = sanitizeInput(details, 1000);
     const sInteraction = sanitizeCode(interaction, 50);
     const sTeam = sanitizeCode(teamCode, 50);
+    // 🗳️ Situation électorale (chiffrée). Vide pour une porte fermée.
+    const sElectoral = sanitizeCode(electoral, 40);
 
     // Vérifier que l'action existe ET que la clé fournie est bien la clé maître
     // (fix anti-écriture non authentifiée : empêche d'injecter des lignes
@@ -413,6 +415,7 @@ app.post('/api/actions/:id/doors', async (req, res) => {
       door_number: encrypt(sDoor, cipherKey),
       interaction: sInteraction ? encrypt(sInteraction, cipherKey) : null,
       details: sDetails ? encrypt(sDetails, cipherKey) : null,
+      electoral: sElectoral ? encrypt(sElectoral, cipherKey) : null,
       contact: sContact
     });
 
@@ -541,6 +544,7 @@ app.post('/api/actions/:id/export', async (req, res) => {
       doorNumber: d.door_number ? decrypt(d.door_number, decryptKey) : null,
       interaction: d.interaction ? decrypt(d.interaction, decryptKey) : null,
       details: d.details ? decrypt(d.details, decryptKey) : null,
+      electoral: d.electoral ? decrypt(d.electoral, decryptKey) : null,
       contact: d.contact === true,
       createdAt: d.created_at
     }));
@@ -563,7 +567,7 @@ app.post('/api/actions/:id/export', async (req, res) => {
  * Body : { masterKey?: string, token?: string }
  *   • masterKey → déchiffre directement (créateur / participant).
  *   • token (animateur/GA) → le serveur déchiffre via la clé scellée (migration 002).
- * Retour : { total, porteFermee, porteOuverte, neutre, indecis (compat), refus, soutien, positifs, pourcentage_positifs, contacts, pourcentage_contacts }
+ * Retour : { total, porteFermee, porteOuverte, neutre, indecis (compat), refus, soutien, positifs, pourcentage_positifs, contacts, electoral, pourcentage_contacts }
  */
 app.post('/api/actions/:id/summary', async (req, res) => {
   try {
@@ -605,7 +609,7 @@ app.post('/api/actions/:id/summary', async (req, res) => {
 
     const { data: doors, error: errDoors } = await supabase
       .from('doors')
-      .select('interaction, contact')
+      .select('interaction, contact, electoral')
       .eq('action_id', actionId);
     if (errDoors) throw errDoors;
 
@@ -614,6 +618,8 @@ app.post('/api/actions/:id/summary', async (req, res) => {
     // Les libellés historiques (7 pastilles) sont normalisés : les actions déjà saisies
     // restent comptées dans la bonne catégorie.
     const counts = { porteFermee: 0, neutre: 0, refus: 0, soutien: 0 };
+    // 🗳️ Situation électorale — comptée sur les portes ouvertes uniquement.
+    const electoral = { 'non-aborde': 0, 'inscrit-idf': 0, 'inscrit-ailleurs': 0, 'ne-peut-pas': 0, 'ne-veut-pas': 0 };
     // 🔙 Compat : anciens champs encore renvoyés (bot Telegram pas forcément redéployé).
     const legacy = { sympathique: 0, interesse: 0, adherent: 0, absent: 0, neSonnePas: 0 };
     for (const d of doors || []) {
@@ -624,6 +630,13 @@ app.post('/api/actions/:id/summary', async (req, res) => {
       else if (s.includes('refus')) counts.refus++;
       else if (s.includes('soutien') || s.includes('adhérent') || s.includes('adherent')) counts.soutien++;
       else if (s.includes('indécis') || s.includes('indecis') || s.includes('ouverte') || s.includes('sympa') || s.includes('intéress') || s.includes('interess')) counts.neutre++;
+
+      // Porte ouverte → on compte aussi la situation électorale déclarée.
+      if (!(s.includes('fermée') || s.includes('fermee') || s.includes('pas de réponse') || s.includes('pas de reponse') || s.includes('ne sonne pas'))) {
+        const e = (d.electoral ? decrypt(d.electoral, decryptKey) : '') || '';
+        const ev = e.toLowerCase();
+        if (electoral[ev] !== undefined) electoral[ev]++;
+      }
 
       // Compat anciens champs (ancien bot)
       if (s.includes('sympa')) legacy.sympathique++;
@@ -648,6 +661,7 @@ app.post('/api/actions/:id/summary', async (req, res) => {
       positifs,
       pourcentage_positifs: total ? Math.round((positifs / total) * 100) : 0,
       contacts,
+      electoral,
       pourcentage_contacts: total ? Math.round((contacts / total) * 100) : 0
     });
   } catch (e) {

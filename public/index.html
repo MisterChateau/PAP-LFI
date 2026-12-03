@@ -212,6 +212,21 @@
     .interactions { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap); margin-bottom: var(--gap); }
     .interactions.support { grid-template-columns: repeat(3, 1fr); }
     #supportStep { margin-bottom: var(--gap); }
+    #supportStep select { width: 100%; }
+    .hour-toggle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .slot-btn {
+      border: 2px solid var(--lfi-border); background: #fff; color: var(--lfi-black);
+      border-radius: 10px; padding: 5px 12px; font-weight: 800; font-size: .78rem; cursor: pointer;
+    }
+    .slot-btn.active { background: var(--lfi-red); border-color: var(--lfi-red); color: #fff; }
+    .best-slot { font-size: .86rem; font-weight: 700; margin: 0 0 14px; }
+    .hour-bars { display: flex; align-items: flex-end; gap: 6px; height: 160px; border-bottom: 2px solid var(--lfi-border); padding-bottom: 4px; }
+    .hour-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 3px; }
+    .hour-rate { font-size: .66rem; font-weight: 800; color: var(--lfi-gray); }
+    .hour-bar { width: 100%; border-radius: 6px 6px 0 0; background: var(--lfi-violet); min-height: 2px; }
+    .hour-col.best .hour-bar { background: var(--lfi-green, #2E8B57); }
+    .hour-col.best .hour-rate { color: var(--lfi-green, #2E8B57); }
+    .hour-time { font-size: .6rem; color: var(--lfi-gray); white-space: nowrap; transform: rotate(-35deg); margin-top: 2px; }
     .interaction {
       padding: 14px 8px; border: 2px solid var(--lfi-border); border-radius: var(--r-md); text-align: center;
       cursor: pointer; font-weight: 700; font-size: .84rem; background: #fff; transition: all .15s;
@@ -503,6 +518,15 @@
           <div id="supportStep" class="hidden">
             <label>Niveau de soutien</label>
             <div class="interactions support" id="supportBox"></div>
+
+            <label for="electoral">Situation électorale</label>
+            <select id="electoral">
+              <option value="non-aborde">Non abordé</option>
+              <option value="inscrit-idf">Inscrit·e à Paris / en Île-de-France</option>
+              <option value="inscrit-ailleurs">Inscrit·e ailleurs (sans procuration)</option>
+              <option value="ne-peut-pas">Ne peut pas voter (mineur·e ou étranger·e)</option>
+              <option value="ne-veut-pas">Ne veut pas voter (abstentionniste revendiqué·e)</option>
+            </select>
           </div>
 
           <!-- 📇 Prise de contact : bouton TOUJOURS visible.
@@ -532,6 +556,18 @@
           </div>
           <!-- 📊 Visualisations (camembert + barres) — injectées par renderCharts() -->
           <div id="compilCharts" class="charts-wrap"></div>
+          <!-- ⏰ Meilleure heure (animateur/GA : nécessite l'horodatage des portes) -->
+          <div id="hoursCard" class="chart-card hidden">
+            <div class="chart-title">⏰ Meilleure heure pour qu'une porte s'ouvre</div>
+            <div class="hour-toggle">
+              <span class="muted">Créneaux :</span>
+              <button type="button" class="slot-btn" data-slot="60" onclick="setHoursSlot(60)">1h</button>
+              <button type="button" class="slot-btn active" data-slot="30" onclick="setHoursSlot(30)">30 min</button>
+              <button type="button" class="slot-btn" data-slot="15" onclick="setHoursSlot(15)">15 min</button>
+            </div>
+            <p id="bestSlot" class="best-slot"></p>
+            <div id="hoursBars" class="hour-bars"></div>
+          </div>
           <!-- 📍 Détail par adresse : réservé aux animateurs/GA (créateur inclus) -->
           <div id="compilAddr" class="hidden">
             <h3 class="chart-title" style="margin-top:18px">📍 Réactions par adresse</h3>
@@ -705,7 +741,7 @@
   <script>
     // 🔖 Version du front (affichée discrètement) — permet de vérifier d'un coup d'œil
     // que le téléphone a bien rechargé la dernière version après un déploiement.
-    const APP_VERSION = '2026-12-03.6';
+    const APP_VERSION = '2026-12-03.7';
     // 1️⃣ État de la porte
     const DOOR_STATES = [
       { id: 'porte-ouverte', label: '🔓 Porte ouverte' },
@@ -831,7 +867,7 @@
     setInterval(() => { flushQueue(); }, 15000);
 
     let state = {
-      actionId: null, cipherKey: '', actionName: '', selectedDoor: null, selectedSupport: null, contactClicked: false, serverTotal: 0, role: 'participant', token: null
+      actionId: null, cipherKey: '', actionName: '', selectedDoor: null, selectedSupport: null, electoral: 'non-aborde', contactClicked: false, serverTotal: 0, role: 'participant', token: null
     };
     // Dernières portes chargées (vue animateur/GA) — sert à l'export CSV complet,
     // indépendant des colonnes adaptatives affichées à l'écran.
@@ -888,7 +924,7 @@
     }
 
     function exitAction() {
-      state.actionId = null; state.cipherKey = ''; state.actionName = ''; state.selectedDoor = null; state.selectedSupport = null; state.contactClicked = false;
+      state.actionId = null; state.cipherKey = ''; state.actionName = ''; state.selectedDoor = null; state.selectedSupport = null; state.electoral = 'non-aborde'; state.contactClicked = false;
       renderContactBtn();
       try { localStorage.removeItem('pap_current_action'); } catch (e) {}
       document.getElementById('action-bar').classList.add('hidden');
@@ -1008,6 +1044,8 @@
       } catch(e) {}
       state.selectedDoor = null;
       state.selectedSupport = null;
+      state.electoral = 'non-aborde';
+      const selEl2 = document.getElementById('electoral'); if (selEl2) selEl2.value = 'non-aborde';
       resetContact();
       // 📌 On ne vide PAS la rue : elle est restaurée depuis la dernière saisie
       // (un rechargement de la PWA ne doit pas faire perdre l'adresse en cours,
@@ -1237,7 +1275,11 @@
       // On reconstruit l'adresse dans le champ historique `building` (colonne DB inchangée),
       // au format uniforme « <n°> <rue> » pour permettre le regroupement par numéro de rue.
       const building = `${streetNumber} ${street}`;
-      const payload = { actionId: state.actionId, cipherKey: state.cipherKey, teamCode: team || null, building, floor, doorNumber, interaction, details, contact };
+      // 🗳️ Situation électorale : seulement pour une porte ouverte.
+      const electoral = state.selectedDoor === 'porte-ouverte'
+        ? ((document.getElementById('electoral') || {}).value || 'non-aborde')
+        : null;
+      const payload = { actionId: state.actionId, cipherKey: state.cipherKey, teamCode: team || null, building, floor, doorNumber, interaction, details, contact, electoral };
 
       // 🔌 OFFLINE-FIRST : on écrit LOCALEMENT d'abord → la porte n'est jamais perdue,
       // même si le réseau tombe (cave, cage d'escalier). Le formulaire n'est jamais bloqué.
@@ -1258,6 +1300,8 @@
       document.getElementById('details').value = '';
       state.selectedDoor = null;
       state.selectedSupport = null;
+      state.electoral = 'non-aborde';
+      const selEl = document.getElementById('electoral'); if (selEl) selEl.value = 'non-aborde';
       renderInteractions();
       resetContact(); // 📇 repart à zéro pour la porte suivante
     }
@@ -1283,6 +1327,7 @@
       const isViewer = state.role === 'animator' || state.role === 'ga';
       try {
         let total = 0, counts = emptyCounts(), contacts = 0, doors = [];
+        let electoralCounts = { 'non-aborde': 0, 'inscrit-idf': 0, 'inscrit-ailleurs': 0, 'ne-peut-pas': 0, 'ne-veut-pas': 0 };
         let actionName = state.actionName || 'Action';
 
         if (isViewer) {
@@ -1297,6 +1342,8 @@
             const k = normInteraction(x.interaction);
             if (counts[k] !== undefined) counts[k]++;
             if (x.contact === true) contacts++;
+            // 🗳️ Situation électorale : uniquement sur les portes ouvertes.
+            if (k !== 'porte-fermee' && x.electoral && electoralCounts[x.electoral] !== undefined) electoralCounts[x.electoral]++;
           });
           lastCompilDoors = doors; // 📄 pour l'export CSV (toujours complet)
         } else {
@@ -1317,6 +1364,7 @@
             'refus': s.refus || 0,
             'soutien': s.soutien || 0
           };
+          if (s.electoral) electoralCounts = Object.assign(electoralCounts, s.electoral);
         }
 
         // 🔓 Porte ouverte = quelqu'un a répondu (indécis + refus + soutien).
@@ -1350,10 +1398,14 @@
         }
 
         // 📊 Camembert + barres (à partir des compteurs, donc dispo aussi pour les militants)
-        renderCharts(total, counts);
+        renderCharts(total, counts, electoralCounts);
 
         // 🚫 Le détail par adresse n'est rempli que pour les lecteurs (animateur/GA).
         if (!isViewer) return;
+
+        // ⏰ Meilleure heure d'ouverture
+        state.lastDoors = doors;
+        renderHours();
 
         // ---- 📍 Réactions par adresse (regroupement n° + rue) ----
         const groups = new Map();
@@ -1400,12 +1452,67 @@
       } catch (e) { statsEl.innerHTML = `<div class="status error">Erreur : ${e.message}${e.message.includes('incorrecte') ? ' — vérifiez la clé.' : ''}</div>`; }
     }
 
+    // ⏰ Taux d'ouverture par créneau horaire (1h / 30 min / 15 min).
+    let hoursSlot = 30;
+    function setHoursSlot(m) {
+      hoursSlot = m;
+      document.querySelectorAll('.slot-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.slot) === m));
+      renderHours();
+    }
+    function fmtSlot(mins) {
+      const h = Math.floor(mins / 60), m = mins % 60;
+      return h + 'h' + (m ? String(m).padStart(2, '0') : '');
+    }
+    function renderHours() {
+      const card = document.getElementById('hoursCard');
+      const barsEl = document.getElementById('hoursBars');
+      const bestEl = document.getElementById('bestSlot');
+      if (!card) return;
+      const doors = state.lastDoors || [];
+      if (!doors.length) { card.classList.add('hidden'); return; }
+      card.classList.remove('hidden');
+      barsEl.innerHTML = ''; bestEl.textContent = '';
+
+      const buckets = new Map();
+      doors.forEach(d => {
+        if (!d.createdAt) return;
+        const dt = new Date(d.createdAt);
+        const start = Math.floor((dt.getHours() * 60 + dt.getMinutes()) / hoursSlot) * hoursSlot;
+        const b = buckets.get(start) || { total: 0, open: 0 };
+        b.total++;
+        if (normInteraction(d.interaction) !== 'porte-fermee') b.open++;
+        buckets.set(start, b);
+      });
+      const arr = [...buckets.entries()]
+        .map(([start, b]) => ({ start, total: b.total, open: b.open, rate: Math.round((b.open / b.total) * 100) }))
+        .sort((a, b) => a.start - b.start);
+      if (!arr.length) { card.classList.add('hidden'); return; }
+
+      const eligible = arr.filter(x => x.total >= 2);
+      const best = eligible.length ? eligible.reduce((a, b) => (b.rate > a.rate || (b.rate === a.rate && b.total > a.total)) ? b : a) : null;
+      if (best) {
+        const end = best.start + hoursSlot;
+        bestEl.innerHTML = `Meilleur créneau : <b>${fmtSlot(best.start)}–${fmtSlot(end)}</b> — ${best.rate}% d'ouverture (sur ${best.total} portes).`;
+      } else {
+        bestEl.innerHTML = '<span class="muted">Pas encore assez de portes par créneau pour conclure.</span>';
+      }
+
+      arr.forEach(x => {
+        const col = document.createElement('div');
+        col.className = 'hour-col' + (best && x.start === best.start ? ' best' : '');
+        col.innerHTML = `<div class="hour-rate">${x.rate}%</div>` +
+          `<div class="hour-bar" style="height:${Math.max(2, Math.round(x.rate * 1.1))}px"></div>` +
+          `<div class="hour-time">${fmtSlot(x.start)}</div>`;
+        barsEl.appendChild(col);
+      });
+    }
+
     // 📊 Graphiques SVG purs (aucune dépendance externe → marche hors-ligne)
     const CHART_COLORS = {
       'neutre': '#F2C230', 'soutien': '#E1000F',
       'porte-fermee': '#9a9a9a', 'refus': '#101014'
     };
-    function renderCharts(total, counts) {
+    function renderCharts(total, counts, electoralCounts) {
       const wrap = document.getElementById('compilCharts');
       if (!wrap) return;
       if (!total) { wrap.innerHTML = ''; return; }
@@ -1483,7 +1590,26 @@
           <div class="bars">${bars}</div>
         </div>`;
 
-      wrap.innerHTML = chartDoor + chartSupport + barChart;
+      // 3️⃣ Situation électorale (portes ouvertes)
+      let chartElectoral = '';
+      const ELEC = [
+        { id: 'inscrit-idf',      label: 'Inscrit·e à Paris / en Île-de-France', color: '#6C3BD1' },
+        { id: 'non-aborde',       label: 'Non abordé',                          color: '#D22B2B' },
+        { id: 'ne-peut-pas',      label: 'Ne peut pas voter',                    color: '#2E8B57' },
+        { id: 'inscrit-ailleurs', label: 'Inscrit·e ailleurs',                   color: '#B36B00' },
+        { id: 'ne-veut-pas',      label: 'Ne veut pas voter',                    color: '#1F7A8C' }
+      ];
+      const sumElec = ELEC.reduce((a, e) => a + (electoralCounts[e.id] || 0), 0);
+      if (sumElec > 0) {
+        chartElectoral = `
+          <div class="chart-card">
+            <div class="chart-title">🗳️ Situation électorale</div>
+            <p class="muted" style="font-size:.76rem;margin:-6px 0 10px">Sur les ${sumElec} portes ouvertes renseignées uniquement.</p>
+            ${donutSvg(ELEC.map(e => ({ label: e.label, value: electoralCounts[e.id] || 0, color: e.color })), sumElec, 'ouvertes')}
+          </div>`;
+      }
+
+      wrap.innerHTML = chartDoor + chartSupport + chartElectoral + barChart;
     }
 
     function exportCsv() {
