@@ -73,10 +73,12 @@ public/
     app.js           point d'entrée (chargé en dernier)
 ```
 
-**Test d'intégration serveur** (faux Supabase en mémoire, aucun réseau) :
+**Tests** :
 
 ```bash
-node demo/test_server_modules.js   # 24 assertions : création, liens, doors, export, summary, purge
+npm test                  # tests unitaires (node:test) : crypto, liens, validation, interactions, utils front
+npm run test:integration  # 25 assertions serveur (faux Supabase en mémoire, aucun réseau)
+npm run test:all          # les deux
 ```
 
 ## Installation locale

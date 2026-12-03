@@ -21,6 +21,7 @@ const supabase = require('../db');
 const { decrypt, hashSecret, safeEqual, unsealMasterKey } = require('../crypto');
 const { resolveLink } = require('../linkResolver');
 const { isValidUUID } = require('../validate');
+const { classifyInteraction } = require('../interactions');
 
 const router = express.Router();
 
@@ -164,26 +165,6 @@ async function resolveSummaryKey(action, { masterKey, token }) {
     return { key: null, status: 403, error: 'Clé incorrecte.' };
   }
   return { key: masterKey, status: 200 };
-}
-
-/**
- * Classe une interaction (texte déchiffré) dans une des 4 catégories.
- * Conserve la compatibilité avec les libellés historiques (7 pastilles).
- * @param {string} label
- * @returns {'porteFermee'|'refus'|'soutien'|'neutre'|null}
- */
-function classifyInteraction(label) {
-  const s = String(label || '').toLowerCase();
-  if (s.includes('fermée') || s.includes('fermee') || s.includes('pas de réponse') || s.includes('pas de reponse') || s.includes('ne sonne pas')) return 'porteFermee';
-  if (s.includes('refus')) return 'refus';
-  if (s.includes('soutien') || s.includes('adhérent') || s.includes('adherent')) return 'soutien';
-  if (s.includes('indécis') || s.includes('indecis') || s.includes('ouverte') || s.includes('sympa') || s.includes('intéress') || s.includes('interess')) return 'neutre';
-  return null;
-}
-
-/** Vrai si l'interaction correspond à une porte fermée / personne absente. */
-function isClosedInteraction(label) {
-  return classifyInteraction(label) === 'porteFermee';
 }
 
 router.post('/actions/:id/summary', async (req, res) => {

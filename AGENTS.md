@@ -32,7 +32,7 @@ PAP-LFI/
 │                       #                     views, saisie, stats, pwa, app
 ├── demo/
 │   ├── server.js       # Serveur de démo local (fichier JSON, sans Supabase)
-│   └── test_server_modules.js  # 24 assertions serveur (faux Supabase en mémoire)
+│   └── test_server_modules.js  # 25 assertions serveur (faux Supabase en mémoire)
 ├── supabase_schema.sql  # Schéma BDD (tables actions + doors)
 ├── render.yaml     # Blueprint Render
 └── .env.example
@@ -178,7 +178,7 @@ Ce qui est **déjà géré automatiquement** (ne pas casser) :
 ## ✅ Checklist avant commit
 
 - [ ] `for f in src/*.js src/routes/*.js public/js/*.js; do node --check "$f"; done` passe
-- [ ] `node demo/test_server_modules.js` → 24/24
+- [ ] `npm run test:all` → tests unitaires 51/51 + intégration 25/25
 - [ ] Si nouvel appel externe → **ajouté à `connectSrc`** dans la CSP
 - [ ] Les valeurs affichées via `innerHTML` sont `esc()`-ées
 - [ ] Pas de n° de rue / n° de porte confondus

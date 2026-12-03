@@ -5,7 +5,10 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "test:integration": "node demo/test_server_modules.js",
+    "test:all": "node --test && node demo/test_server_modules.js"
   },
   "engines": {
     "node": ">=18"

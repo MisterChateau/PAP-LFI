@@ -131,6 +131,12 @@ async function req(method, url, body) {
   check('POST doors (bonne clé) → 201', doorOk.status === 201, doorOk.json);
   check('adresse chiffrée en base', !JSON.stringify(tables.doors[0]).includes('rue de la Paix'));
 
+  // Deux portes supplémentaires : vérifient que les identifiants actuels
+  // (`neutre`, `porte-fermee`) sont bien classés par /summary.
+  const doorNeutre = await req('POST', `/api/actions/${id}/doors`, { cipherKey: key, building: '14 rue de la Paix', interaction: 'neutre' });
+  const doorFermee = await req('POST', `/api/actions/${id}/doors`, { cipherKey: key, building: '16 rue de la Paix', interaction: 'porte-fermee' });
+  check('POST doors neutre + porte-fermee → 201', doorNeutre.status === 201 && doorFermee.status === 201);
+
   const doorBad = await req('POST', `/api/actions/${id}/doors`, { cipherKey: 'mauvaise', building: '1 rue X', interaction: 'neutre' });
   check('POST doors (mauvaise clé) → 403', doorBad.status === 403);
   const doorNoUuid = await req('POST', '/api/actions/pas-un-uuid/doors', { cipherKey: key, building: 'x' });
@@ -140,13 +146,13 @@ async function req(method, url, body) {
 
   // 4) export
   const exp = await req('POST', `/api/actions/${id}/export`, { masterKey: key });
-  check('export masterKey → 200, 1 porte, valeurs déchiffrées',
-    exp.status === 200 && exp.json.total === 1 && exp.json.doors[0].building === '12 rue de la Paix' && exp.json.doors[0].electoral === 'inscrit-idf',
+  check('export masterKey → 200, 3 portes, valeurs déchiffrées',
+    exp.status === 200 && exp.json.total === 3 && exp.json.doors[0].building === '12 rue de la Paix' && exp.json.doors[0].electoral === 'inscrit-idf',
     exp.json.doors && exp.json.doors[0]);
   check('nom d’action déchiffré dans export', exp.json.action.name === 'Test refactor');
 
   const expAnim = await req('POST', `/api/actions/${id}/export`, { token: animatorShortCode });
-  check('export via lien animateur → 200', expAnim.status === 200 && expAnim.json.total === 1, expAnim.json);
+  check('export via lien animateur → 200', expAnim.status === 200 && expAnim.json.total === 3, expAnim.json);
   const expParticipant = await req('POST', `/api/actions/${id}/export`, { token: shortCode });
   check('export via lien participant → 403', expParticipant.status === 403);
   const expWrong = await req('POST', `/api/actions/${id}/export`, { masterKey: 'nope' });
@@ -154,11 +160,12 @@ async function req(method, url, body) {
 
   // 5) summary
   const sum = await req('POST', `/api/actions/${id}/summary`, { masterKey: key });
-  check('summary → compteurs corrects',
-    sum.status === 200 && sum.json.total === 1 && sum.json.soutien === 1 && sum.json.contacts === 1 && sum.json.electoral['inscrit-idf'] === 1,
+  check('summary → compteurs corrects (dont neutre et porte-fermee)',
+    sum.status === 200 && sum.json.total === 3 && sum.json.soutien === 1 && sum.json.neutre === 1 &&
+      sum.json.porteFermee === 1 && sum.json.contacts === 1 && sum.json.electoral['inscrit-idf'] === 1,
     sum.json);
   const sumToken = await req('POST', `/api/actions/${id}/summary`, { token });
-  check('summary via token participant → 200', sumToken.status === 200 && sumToken.json.total === 1);
+  check('summary via token participant → 200', sumToken.status === 200 && sumToken.json.total === 3);
 
   // 6) purge
   const noKey = await req('POST', `/api/actions/${id}/purge`, {});

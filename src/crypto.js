@@ -41,14 +41,40 @@ const SEAL_CONTEXT = 'pap-lfi-seal-v1';
  * @returns {Buffer} clé AES-256 dérivée
  */
 function deriveKey(masterKey) {
-  // HKDF avec salt et info fixes (déterministe) : même masterKey → même clé
-  return crypto.hkdfSync(
-    'sha256',
-    Buffer.from(String(masterKey), 'utf8'),
-    Buffer.alloc(16, 0), // salt fixe : la clé maître apporte déjà l'entropie
-    HKDF_INFO,
-    KEY_LEN
+  // HKDF avec salt et info fixes (déterministe) : même masterKey → même clé.
+  // hkdfSync renvoie un ArrayBuffer : on normalise en Buffer (API createCipheriv
+  // l'accepte, mais Buffer est plus explicite et testable).
+  return Buffer.from(
+    crypto.hkdfSync(
+      'sha256',
+      Buffer.from(String(masterKey), 'utf8'),
+      Buffer.alloc(16, 0), // salt fixe : la clé maître apporte déjà l'entropie
+      HKDF_INFO,
+      KEY_LEN
+    )
   );
+}
+
+/** Une partie base64 non vide (validation stricte avant déchiffrement). */
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/**
+ * Découpe et valide une valeur chiffrée `iv:tag:ciphertext`.
+ * @param {string} value
+ * @returns {?{iv: Buffer, tag: Buffer, data: Buffer}}
+ */
+function splitEncrypted(value) {
+  if (typeof value !== 'string') return null;
+  const parts = value.split(':');
+  if (parts.length !== 3) return null;
+  // IV et tag obligatoires ; le ciphertext peut être vide (chiffrement de '').
+  if (!BASE64_RE.test(parts[0]) || !BASE64_RE.test(parts[1])) return null;
+  if (parts[2] && !BASE64_RE.test(parts[2])) return null;
+  return {
+    iv: Buffer.from(parts[0], 'base64'),
+    tag: Buffer.from(parts[1], 'base64'),
+    data: Buffer.from(parts[2], 'base64')
+  };
 }
 
 /**
@@ -81,10 +107,9 @@ function encrypt(plaintext, masterKey) {
  */
 function decrypt(encryptedData, masterKey) {
   try {
-    const [ivB64, tagB64, dataB64] = encryptedData.split(':');
-    const iv = Buffer.from(ivB64, 'base64');
-    const tag = Buffer.from(tagB64, 'base64');
-    const data = Buffer.from(dataB64, 'base64');
+    const parts = splitEncrypted(encryptedData);
+    if (!parts) return null;
+    const { iv, tag, data } = parts;
 
     const key = deriveKey(masterKey);
     const decipher = crypto.createDecipheriv(ALGO, key, iv);
@@ -163,10 +188,11 @@ function unsealMasterKey(sealed) {
   try {
     const sealedKey = deriveSealKey();
     if (!sealedKey) return null;
-    const [ivB64, tagB64, dataB64] = String(sealed).split(':');
-    const decipher = crypto.createDecipheriv(ALGO, sealedKey, Buffer.from(ivB64, 'base64'));
-    decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
-    const dec = Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]);
+    const parts = splitEncrypted(sealed);
+    if (!parts) return null;
+    const decipher = crypto.createDecipheriv(ALGO, sealedKey, parts.iv);
+    decipher.setAuthTag(parts.tag);
+    const dec = Buffer.concat([decipher.update(parts.data), decipher.final()]);
     return dec.toString('utf8');
   } catch (e) {
     return null;
