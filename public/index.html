@@ -207,6 +207,17 @@
     .how-block p { font-size:.86rem; line-height:1.5; color: rgba(255,255,255,.9); position: relative; z-index:1; }
     .how-block .lock { color: var(--lfi-gold); font-weight:700; }
 
+    .contact-btn { text-decoration: none; }
+    .contact-btn.done { background: var(--lfi-green, #2E8B57); border-color: var(--lfi-green, #2E8B57); }
+
+    /* 📇 Stat contacts créés */
+    .stats-box.contact-stat {
+      background: #fff; color: var(--lfi-black); border: 1px solid var(--lfi-border);
+      box-shadow: none; padding: var(--sp-4);
+    }
+    .stats-box.contact-stat::after { content: '📇'; opacity: .07; }
+    .stats-box.contact-stat .big { color: var(--lfi-red); font-size: 2.2rem; }
+    .stats-box.contact-stat .label { color: var(--lfi-gray); }
     /* ===== INTERACTIONS (pastilles colorées) ===== */
     .interactions { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap); margin-bottom: var(--gap); }
     .interaction {
@@ -492,7 +503,8 @@
             <button type="button" class="contact-x" onclick="dismissContact()" aria-label="Ignorer">✕</button>
           </div>
           <div class="contact-fields hidden" id="contactFields">
-            <a class="btn small contact-btn full" href="https://actionpopulaire.fr/contacts/creer/" target="_blank" rel="noopener">➕ Créer le contact (Action Populaire)</a>
+            <a class="btn small contact-btn full" id="contactBtn" href="https://actionpopulaire.fr/contacts/creer/" target="_blank" rel="noopener" onclick="markContactClick()">➕ Créer le contact (Action Populaire)</a>
+            <p class="muted hidden" id="contactDone" style="font-size:.8rem;margin:8px 0 0">✅ Contact enregistré dans la stat de cette porte.</p>
           </div>
 
           <label>Note (optionnel)</label>
@@ -689,7 +701,7 @@
   <script>
     // 🔖 Version du front (affichée discrètement) — permet de vérifier d'un coup d'œil
     // que le téléphone a bien rechargé la dernière version après un déploiement.
-    const APP_VERSION = '2026-11-12.16';
+    const APP_VERSION = '2026-12-03.1';
     const INTERACTIONS = [
       { id: 'pas-reponse', label: '📬 Pas de réponse' },
       { id: 'sympa', label: '😊 Sympathique' },
@@ -797,7 +809,7 @@
     setInterval(() => { flushQueue(); }, 15000);
 
     let state = {
-      actionId: null, cipherKey: '', actionName: '', selectedInteraction: null, serverTotal: 0, role: 'participant', token: null
+      actionId: null, cipherKey: '', actionName: '', selectedInteraction: null, contactClicked: false, serverTotal: 0, role: 'participant', token: null
     };
     // Dernières portes chargées (vue animateur/GA) — sert à l'export CSV complet,
     // indépendant des colonnes adaptatives affichées à l'écran.
@@ -854,7 +866,7 @@
     }
 
     function exitAction() {
-      state.actionId = null; state.cipherKey = ''; state.actionName = ''; state.selectedInteraction = null;
+      state.actionId = null; state.cipherKey = ''; state.actionName = ''; state.selectedInteraction = null; state.contactClicked = false;
       try { localStorage.removeItem('pap_current_action'); } catch (e) {}
       document.getElementById('action-bar').classList.add('hidden');
       history.replaceState({}, '', '/');
@@ -972,6 +984,7 @@
         if (r.ok) { const d = await r.json(); state.actionName = d.action.name; document.getElementById('actionBarName').innerHTML = '<span class="dot">●</span> ' + esc(d.action.name); }
       } catch(e) {}
       state.selectedInteraction = null;
+      state.contactClicked = false;
       // 📌 On ne vide PAS la rue : elle est restaurée depuis la dernière saisie
       // (un rechargement de la PWA ne doit pas faire perdre l'adresse en cours,
       // ni la remplacer par la position GPS courante).
@@ -1014,7 +1027,18 @@
     function dismissContact() {
       document.getElementById('contactPrompt').classList.add('hidden');
       document.getElementById('contactFields').classList.add('hidden');
+      document.getElementById('contactDone').classList.add('hidden');
       const c = document.getElementById('contactConsent'); if (c) c.checked = false;
+      const b = document.getElementById('contactBtn'); if (b) b.classList.remove('done');
+      state.contactClicked = false;
+    }
+
+    // 📇 Clic sur « Créer le contact » → on retient le fait pour la stat de la porte.
+    // Le lien s'ouvre dans un nouvel onglet : la page reste en place, le drapeau est conservé.
+    function markContactClick() {
+      state.contactClicked = true;
+      const d = document.getElementById('contactDone'); if (d) d.classList.remove('hidden');
+      const b = document.getElementById('contactBtn'); if (b) b.classList.add('done');
     }
 
     async function updateCounter() {
@@ -1142,6 +1166,7 @@
     async function submitDoor() {
       // 📇 L'étage/le n° de porte ne sont enregistrés QUE si la personne a donné son accord.
       const consent = !!(document.getElementById('contactConsent') || {}).checked;
+      const contact = state.contactClicked === true; // 📇 clic sur « Créer le contact »
       // 📌 Simplifié : plus de saisie étage / n° de porte (12/11/2026)
       const floor = '';
       const doorNumber = '';
@@ -1156,7 +1181,7 @@
       // On reconstruit l'adresse dans le champ historique `building` (colonne DB inchangée),
       // au format uniforme « <n°> <rue> » pour permettre le regroupement par numéro de rue.
       const building = `${streetNumber} ${street}`;
-      const payload = { actionId: state.actionId, cipherKey: state.cipherKey, teamCode: team || null, building, floor, doorNumber, interaction, details };
+      const payload = { actionId: state.actionId, cipherKey: state.cipherKey, teamCode: team || null, building, floor, doorNumber, interaction, details, contact };
 
       // 🔌 OFFLINE-FIRST : on écrit LOCALEMENT d'abord → la porte n'est jamais perdue,
       // même si le réseau tombe (cave, cage d'escalier). Le formulaire n'est jamais bloqué.
@@ -1176,6 +1201,7 @@
     function clearFormKeepStreet() {
       document.getElementById('details').value = '';
       state.selectedInteraction = null;
+      state.contactClicked = false;
       renderInteractions();
       // On referme la prise de contact (réinitialisée à chaque porte).
       dismissContact();
@@ -1189,7 +1215,7 @@
       statsEl.innerHTML = '<p class="muted">Chargement...</p>'; tbody.innerHTML = '';
       const isViewer = state.role === 'animator' || state.role === 'ga';
       try {
-        let d, counts;
+        let d, counts, contacts;
         if (isViewer || state.cipherKey) {
           // Animateur/GA OU clé maître présente → détail complet via /export.
           const r = await fetchExport();
@@ -1197,6 +1223,7 @@
           if (!r.ok) throw new Error(d.error || 'Erreur');
           counts = {};
           (d.doors || []).forEach(x => { counts[x.interaction] = (counts[x.interaction]||0)+1; });
+          contacts = (d.doors || []).filter(x => x.contact === true).length;
         } else {
           // Participant par lien : stats AGRÉGÉES uniquement (aucune donnée perso).
           const r = await fetch(`/api/actions/${state.actionId}/summary`, {
@@ -1205,6 +1232,7 @@
           });
           d = await r.json();
           if (!r.ok) throw new Error(d.error || 'Erreur');
+          contacts = d.contacts || 0;
           const map = { sympathique: 'Sympathique', interesse: 'Intéressé', adherent: 'Adhérent', indecis: 'Indécis', absent: 'Pas de réponse', refus: 'Refus', neSonnePas: 'Ne sonne pas' };
           counts = {};
           Object.entries(map).forEach(([k, label]) => { if (d[k]) counts[label] = d[k]; });
@@ -1215,6 +1243,13 @@
             <div class="label">${esc(d.action.name)}</div>
             <div class="big">${d.total}</div>
             <div class="label">portes enregistrées</div>
+          </div>`;
+        // 📇 Stat « contacts créés » (clics sur Créer le contact dans Action Populaire)
+        statsEl.innerHTML += `
+          <div class="stats-box contact-stat">
+            <div class="label">📇 Contacts créés</div>
+            <div class="big">${contacts || 0}</div>
+            <div class="label">${d.total ? Math.round(((contacts || 0) / d.total) * 100) : 0}% des portes</div>
           </div>`;
         if (d.total > 0) {
           let sum = '<div class="chip-row">';
@@ -1248,6 +1283,7 @@
           { key: 'street',  label: 'Rue',         on: true },
           { key: 'num',     label: 'N°',          on: true },
           { key: 'inter',   label: 'Interaction', on: true },
+          { key: 'contact', label: '📇 Contact',  on: true },
           { key: 'details', label: 'Note',        on: hasDetails },
           { key: 'time',    label: 'Heure',       on: true }
         ];
@@ -1260,6 +1296,7 @@
           const cells = {
             street: esc(addr.street), num: esc(addr.numRaw),
             inter: esc(interLabel), details: esc(door.details),
+            contact: door.contact === true ? '✅' : '—',
             time: door.createdAt ? new Date(door.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : ''
           };
           tr.innerHTML = COLS.filter(c => c.on).map(c => `<td>${cells[c.key]}</td>`).join('');
@@ -1340,11 +1377,11 @@
         return m ? { numRaw: m[1], street: (m[2] || '').trim() } : { numRaw: '', street: s };
       };
       const cellCsv = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-      let csv = 'Rue;N°;Interaction;Note;Heure\n';
+      let csv = 'Rue;N°;Interaction;Contact;Note;Heure\n';
       rows.forEach(d => {
         const a = parseAddrCsv(d.building);
         const time = d.createdAt ? new Date(d.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-        csv += [a.street, a.numRaw, interLabelCsv(d.interaction), d.details, time].map(cellCsv).join(';') + '\n';
+        csv += [a.street, a.numRaw, interLabelCsv(d.interaction), (d.contact === true ? 'Oui' : 'Non'), d.details, time].map(cellCsv).join(';') + '\n';
       });
       const blob = new Blob(['\uFEFF'+csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download='pap-lfi-compilation.csv'; a.click();

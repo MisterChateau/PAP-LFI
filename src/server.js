@@ -354,7 +354,8 @@ app.post('/api/actions', createLimiter, async (req, res) => {
 /**
  * POST /api/actions/:id/doors
  * Enregistrer une porte visitée.
- * Body : { teamCode, cipherKey, building, floor, doorNumber, interaction, details }
+ * Body : { teamCode, cipherKey, building, floor, doorNumber, interaction, details, contact }
+ *   contact (bool) = le militant a cliqué sur « Créer le contact (Action Populaire) »
  * Toutes les données sont chiffrées avec cipherKey (la clé maître) avant stockage.
  */
 app.post('/api/actions/:id/doors', async (req, res) => {
@@ -363,7 +364,9 @@ app.post('/api/actions/:id/doors', async (req, res) => {
     if (!isValidUUID(actionId)) {
       return res.status(400).json({ error: 'Identifiant d\'action invalide.' });
     }
-    const { teamCode, cipherKey, building, floor, doorNumber, interaction, details } = req.body || {};
+    const { teamCode, cipherKey, building, floor, doorNumber, interaction, details, contact } = req.body || {};
+    // 📇 Indicateur agrégé (stat « contacts créés ») — jamais de donnée nominative.
+    const sContact = contact === true;
 
     // Sanitiser les entrées utilisateur
     const sFloor = sanitizeCode(floor, 20);
@@ -409,7 +412,8 @@ app.post('/api/actions/:id/doors', async (req, res) => {
       floor: encrypt(sFloor, cipherKey),
       door_number: encrypt(sDoor, cipherKey),
       interaction: sInteraction ? encrypt(sInteraction, cipherKey) : null,
-      details: sDetails ? encrypt(sDetails, cipherKey) : null
+      details: sDetails ? encrypt(sDetails, cipherKey) : null,
+      contact: sContact
     });
 
     if (error) throw error;
@@ -537,6 +541,7 @@ app.post('/api/actions/:id/export', async (req, res) => {
       doorNumber: d.door_number ? decrypt(d.door_number, decryptKey) : null,
       interaction: d.interaction ? decrypt(d.interaction, decryptKey) : null,
       details: d.details ? decrypt(d.details, decryptKey) : null,
+      contact: d.contact === true,
       createdAt: d.created_at
     }));
 
@@ -558,7 +563,7 @@ app.post('/api/actions/:id/export', async (req, res) => {
  * Body : { masterKey?: string, token?: string }
  *   • masterKey → déchiffre directement (créateur / participant).
  *   • token (animateur/GA) → le serveur déchiffre via la clé scellée (migration 002).
- * Retour : { total, sympathique, interesse, adherent, indecis, absent, refus, neSonnePas, positifs, pourcentage_positifs }
+ * Retour : { total, sympathique, interesse, adherent, indecis, absent, refus, neSonnePas, positifs, pourcentage_positifs, contacts, pourcentage_contacts }
  */
 app.post('/api/actions/:id/summary', async (req, res) => {
   try {
@@ -600,7 +605,7 @@ app.post('/api/actions/:id/summary', async (req, res) => {
 
     const { data: doors, error: errDoors } = await supabase
       .from('doors')
-      .select('interaction')
+      .select('interaction, contact')
       .eq('action_id', actionId);
     if (errDoors) throw errDoors;
 
@@ -623,11 +628,15 @@ app.post('/api/actions/:id/summary', async (req, res) => {
     }
     const total = (doors || []).length;
     const positifs = counts.sympathique + counts.interesse + counts.adherent + counts.indecis;
+    // 📇 Contacts créés dans Action Populaire (clics sur le bouton pendant la saisie).
+    const contacts = (doors || []).filter((d) => d.contact === true).length;
     res.json({
       total,
       ...counts,
       positifs,
-      pourcentage_positifs: total ? Math.round((positifs / total) * 100) : 0
+      pourcentage_positifs: total ? Math.round((positifs / total) * 100) : 0,
+      contacts,
+      pourcentage_contacts: total ? Math.round((contacts / total) * 100) : 0
     });
   } catch (e) {
     console.error('Erreur summary:', e.message);

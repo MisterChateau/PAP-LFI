@@ -32,6 +32,8 @@ create table if not exists public.doors (
   door_number text,
   interaction text,
   details text,
+  -- 📇 true si le militant a créé un contact Action Populaire pendant cette porte
+  contact boolean not null default false,
   created_at timestamptz not null default now()
 );
 

@@ -5,6 +5,7 @@ Exécuter dans l'ordre dans le **SQL Editor Supabase** (Dashboard → SQL Editor
 | # | Fichier | Objet | Destructif |
 |---|---------|-------|-----------|
 | 001 | `001_add_animator_key.sql` | Ajoute `actions.animator_key_hash` (rôle animateur) | ❌ non |
+| 004 | `004_add_contact.sql` | Ajoute `doors.contact` (stat contacts créés) | ❌ non |
 
 ## 001 — Rôle animateur
 

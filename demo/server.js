@@ -125,7 +125,7 @@ app.get('/api/link/:token', (req, res) => {
 app.post('/api/actions/:id/doors', (req, res) => {
   const actionId = req.params.id;
   if (!isValidUUID(actionId)) return res.status(400).json({ error: 'Identifiant d\'action invalide.' });
-  const { teamCode, cipherKey, building, floor, doorNumber, interaction, details } = req.body || {};
+  const { teamCode, cipherKey, building, floor, doorNumber, interaction, details, contact } = req.body || {};
   const action = db.actions.find(a => a.id === actionId);
   if (!action) return res.status(404).json({ error: 'Action introuvable.' });
   if (!cipherKey || cipherKey.length < 4) return res.status(400).json({ error: 'La clé de chiffrement est requise.' });
@@ -139,7 +139,7 @@ app.post('/api/actions/:id/doors', (req, res) => {
   const sTeam = sanitizeCode(teamCode, 50);
 
   if (!sBuilding) return res.status(400).json({ error: 'Le numéro et la rue sont obligatoires.' });
-  if (!sFloor && !sDoor) return res.status(400).json({ error: 'Précisez au moins l\'étage ou le numéro de porte.' });
+  // Étage / n° de porte désormais optionnels (12/11) — cf. src/server.js.
 
   db.doors.push({
     id: db.doors.length + 1,
@@ -150,6 +150,7 @@ app.post('/api/actions/:id/doors', (req, res) => {
     door_number: encrypt(sDoor, cipherKey),
     interaction: sInteraction ? encrypt(sInteraction, cipherKey) : null,
     details: sDetails ? encrypt(sDetails, cipherKey) : null,
+    contact: contact === true,
     created_at: new Date().toISOString()
   });
   save(db);
@@ -174,6 +175,7 @@ app.post('/api/actions/:id/export', (req, res) => {
     doorNumber: d.door_number ? decrypt(d.door_number, masterKey) : null,
     interaction: d.interaction ? decrypt(d.interaction, masterKey) : null,
     details: d.details ? decrypt(d.details, masterKey) : null,
+    contact: d.contact === true,
     createdAt: d.created_at
   }));
   res.json({
