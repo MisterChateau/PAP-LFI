@@ -351,11 +351,25 @@
     th { background: var(--lfi-black); color: #fff; position: sticky; top: 0; font-size: .68rem; text-transform: uppercase; letter-spacing: .5px; }
     /* 📍 Cartes « par adresse » (lisible sur mobile) */
     .compil-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--lfi-border); }
-    .addr-list { display: flex; flex-direction: column; gap: 8px; }
-    .addr-card { border: 1px solid var(--lfi-border); border-radius: 12px; padding: 10px 12px; background: #fff; }
-    .addr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: .88rem; }
-    .addr-head .muted { font-size: .74rem; white-space: nowrap; }
-    .addr-counts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; font-size: .82rem; font-weight: 700; }
+    .addr-list { display: flex; flex-direction: column; gap: 10px; }
+    .addr-legend { font-size: .76rem; color: #6b665e; margin: -4px 0 12px; line-height: 1.45; }
+    .addr-card { border: 1px solid var(--lfi-border); border-radius: 14px; padding: 14px 14px 12px; background: #fff; }
+    .addr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .addr-head b { font-size: .95rem; }
+    .addr-head .addr-total { font-size: .76rem; color: #6b665e; white-space: nowrap; }
+    .addr-bar { height: 6px; border-radius: 99px; background: #ece8e1; overflow: hidden; margin: 10px 0 12px; }
+    .addr-bar > span { display: block; height: 100%; background: #2E8B57; border-radius: 99px; }
+    .addr-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 8px; }
+    .am { background: #faf8f4; border: 1px solid #efeae2; border-radius: 10px; padding: 8px 6px; text-align: center; }
+    .am-label { display: block; font-size: .64rem; letter-spacing: .03em; text-transform: uppercase; color: #6b665e; font-weight: 700; margin-bottom: 3px; }
+    .am-value { display: block; font-size: 1.15rem; font-weight: 800; line-height: 1.1; }
+    .am.is-zero { opacity: .38; }
+    .am-open .am-value { color: #2E8B57; }
+    .am-closed .am-value { color: #8a857c; }
+    .am-fav .am-value { color: var(--lfi-red); }
+    .am-neu .am-value { color: #B36B00; }
+    .am-hos .am-value { color: var(--lfi-black); }
+    .addr-foot { margin-top: 10px; font-size: .8rem; font-weight: 700; color: var(--lfi-violet); }
     tr:nth-child(even) { background: #faf9f6; }
 
     /* ===== CONSEILS (fiches pratiques LFI) ===== */
@@ -602,6 +616,7 @@
           <!-- 📍 Détail par adresse : réservé aux animateurs/GA (créateur inclus) -->
           <div id="compilAddr" class="hidden">
             <h3 class="chart-title" style="margin-top:18px">📍 Réactions par adresse</h3>
+            <p class="addr-legend"><b>Ouvertes</b> = quelqu'un a répondu (favorable, neutre ou hostile) · <b>Fermées</b> = personne n'a ouvert.</p>
             <div id="addrList" class="addr-list"></div>
           </div>
 

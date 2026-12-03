@@ -179,20 +179,28 @@ function renderAddressList(doors) {
   sorted.forEach((group) => {
     const ouvertes = group.neutre + group.refus + group.soutien;
     const fermees = Math.max(0, group.total - ouvertes);
-    const address = group.numRaw ? `${esc(group.numRaw)} ${esc(group.street)}` : esc(group.street);
+    const rate = group.total ? Math.round((ouvertes / group.total) * 100) : 0;
+    const address = group.numRaw ? `${group.numRaw} ${group.street}` : group.street;
+
+    const metric = (label, value, className) =>
+      `<div class="am ${className}${value === 0 ? ' is-zero' : ''}">
+        <span class="am-label">${label}</span>
+        <span class="am-value">${value}</span>
+      </div>`;
 
     const el = document.createElement('div');
     el.className = 'addr-card';
     el.innerHTML =
-      `<div class="addr-head"><b>${address}</b><span class="muted">${group.total} porte${group.total > 1 ? 's' : ''}</span></div>` +
-      `<div class="addr-counts">` +
-      `<span title="Portes ouvertes">🔓 ${ouvertes}</span>` +
-      `<span title="Portes fermées">🚪 ${fermees}</span>` +
-      `<span title="Neutre">🤔 ${group.neutre}</span>` +
-      `<span title="Refus">🙅 ${group.refus}</span>` +
-      `<span title="Soutien">❤️ ${group.soutien}</span>` +
-      (group.contacts ? `<span title="Contacts pris">📇 ${group.contacts}</span>` : '') +
-      `</div>`;
+      `<div class="addr-head"><b>${esc(address)}</b><span class="addr-total">${group.total} porte${group.total > 1 ? 's' : ''} · ${rate} % ouvertes</span></div>` +
+      `<div class="addr-bar"><span style="width:${rate}%"></span></div>` +
+      `<div class="addr-metrics">` +
+      metric('Ouvertes', ouvertes, 'am-open') +
+      metric('Fermées', fermees, 'am-closed') +
+      metric('Favorables', group.soutien, 'am-fav') +
+      metric('Neutres', group.neutre, 'am-neu') +
+      metric('Hostiles', group.refus, 'am-hos') +
+      `</div>` +
+      (group.contacts ? `<div class="addr-foot">📇 ${group.contacts} contact${group.contacts > 1 ? 's' : ''} pris</div>` : '');
     listEl.appendChild(el);
   });
 }
