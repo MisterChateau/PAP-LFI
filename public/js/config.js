@@ -7,7 +7,7 @@
  */
 
 /** Version affichée dans le footer — sert à vérifier qu'un téléphone a bien reçu la dernière MAJ. */
-const APP_VERSION = '2026-12-04.2';
+const APP_VERSION = '2026-12-04.3';
 
 /** Objectif indicatif de portes pour la barre de progression (purement visuel). */
 const PROGRESS_TARGET = 100;
@@ -31,7 +31,7 @@ const STORAGE_KEYS = {
  */
 const DOOR_STATES = [
   { id: 'porte-ouverte', label: '🔓 Porte ouverte' },
-  { id: 'porte-fermee', label: '🚪 Toquée · personne' }
+  { id: 'porte-fermee', label: '🚪 Porte fermée' }
 ];
 
 /**
@@ -51,7 +51,7 @@ const SUPPORTS = [
  * @type {{id: string, label: string}[]}
  */
 const INTERACTIONS = [
-  { id: 'porte-fermee', label: '🚪 Toquée · personne' },
+  { id: 'porte-fermee', label: '🚪 Porte fermée' },
   { id: 'neutre', label: '🤔 Neutre' },
   { id: 'refus', label: '🙅 Hostile' },
   { id: 'soutien', label: '❤️ Favorable' }
