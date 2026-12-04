@@ -15,6 +15,7 @@
  */
 async function loadAction() {
   document.getElementById('action-bar').classList.remove('hidden');
+  document.body.classList.add('has-action');
   show('view-action');
   showTab(state.role === 'participant' ? 'saisie' : 'compil');
 

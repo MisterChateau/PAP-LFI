@@ -68,6 +68,7 @@ function exitAction() {
     /* stockage indisponible */
   }
   document.getElementById('action-bar').classList.add('hidden');
+  document.body.classList.remove('has-action');
   history.replaceState({}, '', '/');
   show('view-home');
   maybeShowHomeAccess();

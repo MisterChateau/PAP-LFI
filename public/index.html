@@ -134,6 +134,9 @@
     .exit-btn:hover { background: var(--lfi-red-deep); }
 
     .container { max-width: 600px; margin: 0 auto; padding: var(--sp-5) var(--sp-4); }
+    /* La barre d'action est fixe en bas : on réserve sa hauteur pour qu'elle
+       ne recouvre jamais le bouton « Enregistrer » ni la fin du formulaire. */
+    body.has-action .container { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 
     /* ===== CARTES ===== */
     .card {
