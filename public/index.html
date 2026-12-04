@@ -262,9 +262,13 @@
     .hour-col.best .hour-rate { color: var(--lfi-green, #2E8B57); }
     .hour-time { font-size: .6rem; color: var(--lfi-gray); white-space: nowrap; transform: rotate(-35deg); margin-top: 2px; }
     .interaction {
-      padding: 14px 8px; border: 2px solid var(--lfi-border); border-radius: var(--r-md); text-align: center;
-      cursor: pointer; font-weight: 700; font-size: .84rem; background: #fff; transition: all .15s;
-      color: #333;
+      /* Flex + min-height : le texte reste parfaitement centré, y compris
+         quand un libellé passe sur deux lignes (ex. « Toquée · personne »). */
+      display: flex; align-items: center; justify-content: center;
+      min-height: 56px; padding: 12px 8px;
+      border: 2px solid var(--lfi-border); border-radius: var(--r-md); text-align: center;
+      cursor: pointer; font-weight: 700; font-size: .84rem; line-height: 1.25;
+      background: #fff; transition: all .15s; color: #333;
     }
     .interaction.selected { border-color: var(--lfi-red); background: var(--lfi-red-soft); color: var(--lfi-red); box-shadow: 0 0 0 2px rgba(225,0,15,.15); }
 
